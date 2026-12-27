@@ -3,7 +3,6 @@
 
 import json
 import os
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -14,15 +13,10 @@ BINARY = HOST + (".exe" if os.name == "nt" else "")
 PYTHON = "python/cpython-3.15.2-windows-x86_64-none/python.exe" if os.name == "nt" else "bin/python"
 
 
-def _system_webkit() -> bool:
-    helpers = Path("/usr/lib/webkit2gtk-4.1")
-    return Path("/usr/lib/libwebkit2gtk-4.1.so.0").is_file() and all(
-        os.access(helpers / name, os.X_OK) for name in ("WebKitNetworkProcess", "WebKitWebProcess")
-    )
-
-
 def original(app: Path) -> dict:
     """接管时固定原安装位置与宿主身份，保留解释器和安装器管理的全部文件。"""
+    if os.name != "nt" and (app / "system-package").is_file():
+        raise ValueError("请通过系统包管理器更新桌面程序")
     data = json.loads((app / "host.json").read_bytes())
     if (
         data["host"] != HOST
@@ -79,36 +73,6 @@ class Session:
         self.bind()
         return runtime._cli(self.state, "local-update", *args)["data"]
 
-    def _host_command(self, *args: str) -> list:
-        command = [self.host, *args]
-        if os.name == "nt":
-            return command
-        # 原始安装可能来自仅依赖系统 WebKit 的媒介。宿主槽位独立提供兼容库。
-        webkit = self.host.parent / "webkit"
-        if not webkit.is_dir():
-            webkit = self.app / "webkit"
-        if webkit.is_dir() and not _system_webkit():
-            if not shutil.which("bwrap"):
-                raise ValueError("使用随附 WebKit 需要安装 bubblewrap")
-            return [
-                "bwrap",
-                "--bind",
-                "/",
-                "/",
-                "--dev-bind",
-                "/dev",
-                "/dev",
-                "--overlay-src",
-                "/usr/lib",
-                "--overlay-src",
-                webkit,
-                "--ro-overlay",
-                "/usr/lib",
-                "--",
-                *command,
-            ]
-        return command
-
     def preflight(self) -> None:
         """确认本机解释器、uv、工具组、宿主接口与 WebView 均可用。"""
         self.bind()
@@ -145,11 +109,11 @@ class Session:
                 stdout=subprocess.DEVNULL,
             )
         if self.selection["host"]:
-            result = subprocess.check_output(self._host_command("--host-info"), timeout=15)
+            result = subprocess.check_output([self.host, "--host-info"], timeout=15)
             version = self.selection["host"]["identity"]["version"]
             if json.loads(result) != dict(CONTRACT, version=version, managed=True):
                 raise ValueError("原生宿主不支持目标桌面或文件能力")
-            subprocess.run(self._host_command("--verify-webview"), check=True, timeout=35)
+            subprocess.run([self.host, "--verify-webview"], check=True, timeout=35)
 
     def check_wheels(self, plan: Path, pin: str) -> None:
         """若媒介附带运行依赖文件，在停机前确认离线池能满足该版本的锁。"""
@@ -198,11 +162,11 @@ class Session:
             args = ["--managed", str(self.base)]
             if probe:
                 args.append("--verify-desktop")
-            command = self._host_command(*args)
+            command = [self.host, *args]
         elif probe:
             return  # 故障恢复时原宿主没有跨平台的页面验收接口。
         else:
-            command = [self.host if os.name == "nt" else self.app / "ghrah-desktop"]
+            command = [self.host] if os.name == "nt" else [self.host, "--bundled"]
         if probe:
             subprocess.run(command, env=env, check=True, timeout=175)
         else:

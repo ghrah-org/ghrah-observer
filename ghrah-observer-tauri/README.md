@@ -1,6 +1,6 @@
 # 桌面宿主与基础环境的独立交付
 
-外部启动器管理已有的 `desktop` 实例。首装仍由整包完成。接管、预览和出错后的命令见[使用说明](../README.md#已安装桌面的独立更新预览版)。
+新 Linux 桌面由系统包管理器安装、升级和卸载。外部启动器仅用于尚未迁移的旧实例和 Windows。接管、预览和出错后的命令见[使用说明](../README.md#已安装桌面的独立更新预览版)。
 
 ## 导出制品
 
@@ -25,7 +25,7 @@ python3.15 -I -B scripts/export_desktop.py update --target tauri --platform "$pl
 | 对象 | 当前接口与限制 |
 | --- | --- |
 | 系统组合和 Web 资源 | 由工具链重放 ghrah 组合包。Observer 在已核实的回环地址提供 `/desktop`，编辑器按登记结果加载。运行计划和索引来自发行方 |
-| 原生宿主 | `--host-info` 输出版本与接口。宿主版本从 0.3.0-alpha.2 起支持 `--managed`。Windows x64 需要 WebView2，Linux x86_64 使用 WebKitGTK 4.1。缺少系统库或辅助进程时通过 bwrap 使用宿主自带的兼容库，旧宿主仍可使用原整包的兼容库 |
+| 原生宿主 | `--host-info` 输出版本与接口。宿主版本从 0.3.0-alpha.2 起支持 `--managed`。Windows x64 需要 WebView2，Linux x86_64 使用 WebKitGTK 4.1。由系统提供匹配的 JavaScriptCore、辅助程序和传递依赖。 |
 | 文件能力 1 | 通过 `window.__GHRAH_EDITOR__` 和 `editor_open`、`editor_save`、`editor_release` 提供。窗口仅向当前授权页签发文档令牌，导航后失效。接口样本见 [Observer 测试](../ghrah-observer-web/tests/files.test.ts) |
 | 基础环境 | 当前固定 CPython 3.15.2。原生解释器、uv、工具组和离线 wheel 池分别计算摘要，作为一个环境并排安装。候选版本为 ghrah-toolchain 0.3.0a6 和 mei 0.1.0a4，支持本地包更新 |
 | 原有安装代 | 保留 Windows 虚拟环境引用的 `pyvenv.cfg` 路径和 Linux 解释器链接目标。新安装代用选中的基础环境创建。需保留原整包和引用中的槽位 |
@@ -34,7 +34,13 @@ python3.15 -I -B scripts/export_desktop.py update --target tauri --platform "$pl
 
 工具链以同一操作号管理快照、当前代与最后确认代。新宿主须通过本机 WebView 启动检查，在真实服务就绪后加载授权页面，随后才确认系统代和桌面记录。程序锁定、工具链拒绝恢复或无法确认停机时，保留操作现场。系统代一旦确认，重试恢复只补齐桌面确认。启动器不会覆盖业务数据库。
 
-从已使用 `--arch-usr` 构建的 Linux 整包导出独立宿主时，给 `update --part host --host` 传入其 `portable/` 目录，库、进程和许可将随宿主进入同一份清单。只传 Rust 编译目录得到的宿主仍依赖系统或原安装的 WebKit。导出基础环境时也使用本批次的 `portable/`，以免继承历史版本的离线依赖池。
+## Linux 系统包
+
+Linux 的 `bundle` 动作只向发行仓导出 `portable/` 和 `checksums.json`。发行仓负责生成 DEB、RPM 和 Arch 包及系统菜单。应用直接链接系统 WebKitGTK 4.1 和 GTK 3，缺少库时应通过系统包管理器修复。禁止在桌面目录或宿主更新槽位提供私有浏览器引擎、辅助程序、libmanette 或 woff2。
+
+`update --part host` 仅导出 Linux 宿主程序。旧实例接管时不再挂载旧安装目录中的库。带私有库的历史宿主槽位需要保留作历史回退，不要交给新启动器激活。标有 `system-package` 的安装由系统包管理器维护，不能再用独立宿主覆盖。
+
+此前交付的 Arch 库仍按其实际版本保留原许可和源码材料。新的系统包继续告知系统库用途、许可和替换方法。
 
 ## 联合更新回归
 

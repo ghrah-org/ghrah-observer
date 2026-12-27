@@ -261,26 +261,10 @@ def test_bundle_preserves_plan_and_rejects_links(tmp_path):
         bundle._release(source, tmp_path)
 
 
-def test_install_payload_rejects_corruption(tmp_path):
-    payload = tmp_path / "payload"
-    payload.mkdir()
-    installer = tmp_path / "test.run"
-    bundle._installer(payload, installer)
-    with installer.open("ab") as stream:
-        stream.write(b"changed")
-    data = tmp_path / "user data"
-    result = subprocess.run(
-        [installer, "--install-only"],
-        env=dict(os.environ, XDG_DATA_HOME=str(data)),
-        capture_output=True,
-    )
-    assert result.returncode and "安装包校验失败" in result.stderr.decode()
-    assert not list((data / "applications").iterdir())
-
-
 @pytest.mark.parametrize(
     "options",
     [
+        ["--arch-usr", "."],
         ["--platform", "windows-x86_64"],
         ["--platform", "windows-x86_64", "--host", ".", "--runtime", "."],
         ["--platform", "darwin-universal", "--runtime", "."],

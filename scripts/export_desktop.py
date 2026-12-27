@@ -145,7 +145,7 @@ def _export(args: argparse.Namespace, spec: dict) -> None:
             extra = []
             if args.command == "bundle":
                 if not args.runtime or any(
-                    (args.host, args.release, args.tools, args.uv, args.wheels, args.arch_usr)
+                    (args.host, args.release, args.tools, args.uv, args.wheels)
                 ):
                     raise ValueError("Windows 整包须单独提供 --runtime 对应的原生运行时归档")
                 extra = ["--runtime", args.runtime.resolve(strict=True)]
@@ -168,8 +168,6 @@ def _export(args: argparse.Namespace, spec: dict) -> None:
             if args.runtime or not all((args.host, args.release, args.tools, args.uv, args.wheels)):
                 raise ValueError("Linux 整包须提供 --host --release --tools --wheels --uv")
             command = [sys.executable, "-I", APP / "packaging/bundle.py", "--out", stage]
-            if args.arch_usr:
-                command.extend(["--arch-usr", args.arch_usr.resolve(strict=True)])
             for name in ("host", "release", "tools", "wheels", "uv"):
                 command.extend([f"--{name}", getattr(args, name).resolve(strict=True)])
             subprocess.run(command, check=True)
@@ -199,7 +197,6 @@ def main() -> None:
         if name == "bundle":
             sub.add_argument("--platform", choices=(PLATFORM, "windows-x86_64"), default=PLATFORM)
             sub.add_argument("--runtime", type=Path, help="Windows 原生装配生成的 runtime.zip")
-            sub.add_argument("--arch-usr", type=Path)
             for item in ("host", "release", "tools", "wheels", "uv"):
                 sub.add_argument(f"--{item}", type=Path)
     args = parser.parse_args()

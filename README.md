@@ -58,7 +58,7 @@ GHRAH_CHAIN_ACCEPTANCE_GENERATION="$GENERATION" \
 
 已有 Linux x86_64 或 Windows x64 整包的用户可以使用独立启动器。原安装目录和 `state` 必须保留。启动器不改旧快捷方式。完成接管后，使用新入口的 `open` 命令启动，使用 `stop` 停机。旧快捷方式仍会打开旧宿主。
 
-启动器、宿主和基础环境分别交付。请从可信发行记录单独核对启动器、两个 `part.json` 的 SHA-256 和目标运行计划。示例中的 `APP` 是原安装目录，`OLD` 和 `NEW` 是可信本地索引目录，`PLAN` 是目标 `runtime-plan.json`。在普通用户图形会话中执行。Windows 使用同目录下的 `desktop-update.cmd`，参数顺序与 Linux 一致。
+新 Linux 系统包统一通过系统包管理器更新，无需接管。以下步骤用于旧实例和 Windows。启动器、宿主和基础环境分别交付。请从可信发行记录单独核对启动器、两个 `part.json` 的 SHA-256 和目标运行计划。示例中的 `APP` 是原安装目录，`OLD` 和 `NEW` 是可信本地索引目录，`PLAN` 是目标 `runtime-plan.json`。在普通用户图形会话中执行。Windows 使用同目录下的 `desktop-update.cmd`，参数顺序与 Linux 一致。
 
 ```sh
 ./desktop-update "$APP" preview --host host "$HOST_SHA256" --base base "$BASE_SHA256" \

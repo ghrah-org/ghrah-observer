@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""将独立构建的桌面程序和 ghrah 发行目录组合为用户级 Linux 安装包。"""
+"""将独立构建的桌面程序和 ghrah 发行目录组合为Linux 系统包共用文件树。"""
 
 import argparse
 import hashlib
@@ -184,54 +184,11 @@ def _offline(root: Path, source: Path) -> None:
     shutil.rmtree(root / "check", ignore_errors=True)
 
 
-def _webkit(usr: Path, root: Path) -> None:
-    """可选的 Arch WebKitGTK 只读库视图，输入为已验证系统包解出的 usr。"""
-    # 此入口使用 -I 运行，只从同一份已检出的打包工具导入。
-    sys.path.insert(0, str(HERE))
-    try:
-        from desktop_payload import check_webkit
-    finally:
-        sys.path.pop(0)
-    dest = root / "webkit"
-    dest.mkdir()
-    for pat in (
-        "libwebkit2gtk-4.1.so*",
-        "libjavascriptcoregtk-4.1.so*",
-        "libmanette*",
-        "libwoff2*",
-    ):
-        sources = list((usr / "lib").glob(pat))
-        if not sources:
-            raise ValueError(f"缺少 {pat}")
-        for path in sources:
-            shutil.copy2(path, dest / path.name, follow_symlinks=False)
-    shutil.copytree(usr / "lib/webkit2gtk-4.1", dest / "webkit2gtk-4.1")
-    check_webkit(dest)
-    for name in ("webkit2gtk-4.1", "woff2"):
-        shutil.copytree(usr / "share/licenses" / name, root / "licenses" / name)
-
-
-def _installer(root: Path, output: Path) -> None:
-    archive = root.parent / "payload.tar.gz"
-    subprocess.run(["tar", "-czf", archive, "-C", root, "."], check=True)
-    header = (HERE / "install.sh").read_text(encoding="utf-8")
-    offset = header.count("\n") + 1
-    header = header.replace("@SHA256@", _digest(archive)).replace("@OFFSET@", str(offset))
-    ready = root.parent / "installer.run"
-    with ready.open("wb") as dest, archive.open("rb") as source:
-        dest.write(header.encode())
-        shutil.copyfileobj(source, dest)
-    ready.chmod(0o755)
-    ready.replace(output)
-    output.with_suffix(".run.sha256").write_text(f"{_digest(output)}  {output.name}\n")
-
-
 def main() -> None:
-    """在导出工具的临时目录生成免安装目录、安装器和回执。"""
+    """在导出工具的临时目录生成供发行仓封装的程序目录和回执。"""
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("release", "host", "tools", "wheels", "uv", "out"):
         parser.add_argument(f"--{name}", required=True, type=Path)
-    parser.add_argument("--arch-usr", type=Path)
     args = parser.parse_args()
     if platform.machine() != "x86_64" or sys.platform != "linux":
         parser.error("仅支持 Linux x86_64")
@@ -242,9 +199,10 @@ def main() -> None:
     _release(args.release, root)
     _bootstrap(root, args.tools, args.uv)
     _offline(root, args.wheels)
-    if args.arch_usr:
-        _webkit(args.arch_usr, root)
-    for name in ("ghrah-desktop", "runtime.py", "register.py"):
+    # uv 的构建锁没有运行用途，不能随系统包安装为全局可写文件。
+    for lock in (root / "python").glob("*/lib/python*/site-packages/.lock"):
+        lock.unlink()
+    for name in ("ghrah-desktop", "runtime.py"):
         shutil.copy2(HERE / name, root)
     shutil.copy2(APP.parent / "LICENSE", root)
     files = {
@@ -265,9 +223,6 @@ def main() -> None:
         },
     }
     (root / "bundle.json").write_text(json.dumps(receipt, indent=2) + "\n")
-    installer = args.out / "ghrah-desktop.run"
-    _installer(root, installer)
-    (args.out / "payload.tar.gz").unlink()
     result = {
         name: _digest(root / name)
         for name in (
@@ -280,7 +235,6 @@ def main() -> None:
             "bin/python",
         )
     }
-    result[installer.name] = _digest(installer)
     (args.out / "checksums.json").write_text(json.dumps(result, indent=2) + "\n")
 
 

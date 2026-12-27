@@ -10,24 +10,23 @@ from urllib.request import ProxyHandler, build_opener
 import pytest
 
 
-@pytest.mark.skipif(not os.getenv("GHRAH_DESKTOP_INSTALLER"), reason="需指定本机可信安装器")
+@pytest.mark.skipif(not os.getenv("GHRAH_DESKTOP_ROOT"), reason="需指定系统包内的程序目录")
 def test_cold_install_and_reopen(tmp_path):
-    installer = Path(os.environ["GHRAH_DESKTOP_INSTALLER"]).resolve(strict=True)
+    root = Path(os.environ["GHRAH_DESKTOP_ROOT"]).resolve(strict=True)
     data = tmp_path / "user data"
     env = {"HOME": str(tmp_path), "XDG_DATA_HOME": str(data), "PATH": "/usr/bin:/bin"}
 
     def run(*args):
         return subprocess.check_output(args, env=env, cwd=tmp_path, timeout=210)
 
-    run(installer, "--install-only")
+    run(root / "ghrah-desktop", "--install")
     base = data / "ghrah-observer-desktop"
-    (launcher,) = base.glob("*/ghrah-desktop")
-    root = launcher.parent
+    launcher = root / "ghrah-desktop"
     current = base / "state/instances/desktop/current"
     original = current.lstat()
     assert (current / "env/.venv/bin/python").resolve().is_relative_to(root / "python")
     assert json.loads(run(launcher, "--status"))["data"]["state"] == "stopped"
-    assert str(launcher) in (data / "applications/org.ghrah.observer.desktop.desktop").read_text()
+    assert not (data / "applications/org.ghrah.observer.desktop.desktop").exists()
 
     def connect():
         return json.loads(run(root / "bin/python", "-I", "-B", root / "runtime.py", "open"))["data"]
@@ -38,7 +37,7 @@ def test_cold_install_and_reopen(tmp_path):
         url = first["addresses"]["observer"] + "/desktop"
         with build_opener(ProxyHandler({})).open(url, timeout=5) as response:
             assert response.status == 200 and response.url == url
-        run(installer, "--install-only")
+        run(root / "ghrah-desktop", "--install")
         second = connect()
         assert first["pid"] == second["pid"]
         assert first["generation"] == second["generation"]
@@ -55,12 +54,12 @@ def test_cold_install_and_reopen(tmp_path):
 
 
 @pytest.mark.skipif(
-    not (os.getenv("GHRAH_DESKTOP_PREVIOUS") and os.getenv("GHRAH_DESKTOP_INSTALLER")),
-    reason="需指定前后两版可信安装器",
+    not (os.getenv("GHRAH_DESKTOP_PREVIOUS") and os.getenv("GHRAH_DESKTOP_ROOT")),
+    reason="需指定旧安装器和新包的程序目录",
 )
 def test_upgrade_retains_instance_and_snapshot(tmp_path):
     previous = Path(os.environ["GHRAH_DESKTOP_PREVIOUS"]).resolve(strict=True)
-    installer = Path(os.environ["GHRAH_DESKTOP_INSTALLER"]).resolve(strict=True)
+    root = Path(os.environ["GHRAH_DESKTOP_ROOT"]).resolve(strict=True)
     data = tmp_path / "user data"
     env = {"HOME": str(tmp_path), "XDG_DATA_HOME": str(data), "PATH": "/usr/bin:/bin"}
 
@@ -76,7 +75,7 @@ def test_upgrade_retains_instance_and_snapshot(tmp_path):
     config.write_bytes(custom)
     doc = inst / "data/用户 文档.txt"
     doc.write_bytes(b"old user content")
-    run(installer, "--install-only")
+    run(root / "ghrah-desktop", "--install")
     current = (inst / "current").resolve(strict=True)
     assert old != current and old.is_dir()
     assert config.read_bytes() == custom
@@ -87,8 +86,7 @@ def test_upgrade_retains_instance_and_snapshot(tmp_path):
         == b"old user content"
     )
     python = (current / "env/.venv/bin/python").resolve()
-    (root,) = [d for d in base.iterdir() if python.is_relative_to(d / "python")]
-    assert str(root) in (data / "applications/org.ghrah.observer.desktop.desktop").read_text()
+    assert python.is_relative_to(root / "python")
     try:
         started = json.loads(run(root / "bin/python", "-I", "-B", root / "runtime.py", "open"))
         assert started["data"]["generation"] == current.name
@@ -96,5 +94,5 @@ def test_upgrade_retains_instance_and_snapshot(tmp_path):
         assert config.read_bytes() == custom and doc.read_bytes() == b"old user content"
     finally:
         run(root / "ghrah-desktop", "--stop")
-    run(installer, "--install-only")
+    run(root / "ghrah-desktop", "--install")
     assert list((inst / "snapshots").glob("*/META.toml")) == [snapshot]

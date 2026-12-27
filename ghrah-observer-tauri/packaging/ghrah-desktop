@@ -7,13 +7,4 @@ case "${1:-}" in
     "") ;;
     *) echo '用法：ghrah-desktop [--install|--status|--stop]' >&2; exit 2 ;;
 esac
-if [ ! -d "$root/webkit" ] || { [ -f /usr/lib/libwebkit2gtk-4.1.so.0 ] &&
-    [ -x /usr/lib/webkit2gtk-4.1/WebKitNetworkProcess ] &&
-    [ -x /usr/lib/webkit2gtk-4.1/WebKitWebProcess ]; }; then
-    exec "$root/ghrah-observer-tauri" --bundled
-fi
-command -v bwrap >/dev/null || { echo '使用随附 WebKit 需要安装 bubblewrap' >&2; exit 1; }
-# Arch 的 WebKit 辅助程序使用固定路径。在当前进程的挂载命名空间中提供该路径。
-sockets=$("$root/bin/python" -I -B "$root/runtime.py" sockets) || sockets=""
-exec bwrap --bind / / --dev-bind /dev /dev --overlay-src /usr/lib --overlay-src "$root/webkit" \
-    --ro-overlay /usr/lib -- "$root/ghrah-observer-tauri" --bundled "$sockets"
+exec "$root/ghrah-observer-tauri" --bundled

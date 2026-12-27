@@ -75,18 +75,6 @@ def _identity(files: dict, group: str) -> str:
     return hashlib.sha256(json.dumps(subset, sort_keys=True).encode()).hexdigest()
 
 
-def check_webkit(directory: Path) -> None:
-    """核对随附 WebKit 的动态库和独立进程，拒绝缺件及越界链接。"""
-    for name in ("libwebkit2gtk-4.1.so.0", "libjavascriptcoregtk-4.1.so.0", "libmanette-0.2.so.0"):
-        file = directory / name
-        if not file.is_file() or not file.resolve().is_relative_to(directory.resolve()):
-            raise ValueError(f"缺少可用的 WebKit 库 {name}")
-    for name in ("WebKitNetworkProcess", "WebKitWebProcess", "WebKitGPUProcess"):
-        file = directory / "webkit2gtk-4.1" / name
-        if not file.is_file() or file.is_symlink() or not os.access(file, os.X_OK):
-            raise ValueError(f"缺少可执行的 WebKit 辅助程序 {name}")
-
-
 def _base(root: Path, system: str, source: Path, tools: Path) -> dict:
     windows = system == WINDOWS
     for name in ("python", "bin", "wheels"):
@@ -165,10 +153,6 @@ def export(out: Path, system: str, part: str, source: Path, tools: Path | None) 
         names = [HOST + ".exe", "WebView2Loader.dll"] if system == WINDOWS else [HOST]
         for name in names:
             shutil.copy2(source / name, root / name)
-        if system == LINUX and (source / "webkit").exists():
-            check_webkit(source / "webkit")
-            shutil.copytree(source / "webkit", root / "webkit", symlinks=True)
-            shutil.copytree(source / "licenses", root / "licenses", symlinks=True)
         spec = tomllib.loads((HERE.parent / "src-tauri/Cargo.toml").read_text(encoding="utf8"))
         identity = {"version": spec["package"]["version"], "binary": sha(root / names[0])}
     elif part == "base" and tools:
@@ -219,8 +203,8 @@ def verify(folder: Path, part: str, pin: str, *, installed: bool = False) -> dic
         raise ValueError(f"{part} 与本机或宿主接口不兼容")
     root = folder / "payload"
     files, size = _inventory(root, target())
-    if part == "host" and doc["platform"] == LINUX and (root / "webkit").is_dir():
-        check_webkit(root / "webkit")
+    if part == "host" and doc["platform"] == LINUX and set(files) != {HOST}:
+        raise ValueError("Linux 宿主槽位只接受单个程序，须使用系统 WebKitGTK")
     caches = []
     if installed and part == "base":
         # 旧版子进程使用 -I，可能忽略 PYTHONDONTWRITEBYTECODE。额外字节码不能作为

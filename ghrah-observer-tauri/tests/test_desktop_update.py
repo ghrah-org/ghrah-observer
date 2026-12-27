@@ -249,39 +249,26 @@ def test_untrusted_requirement_file_does_not_start_uv(tmp_path):
         session.Session.check_wheels(Mock(), tmp_path / "runtime-plan.json", "a" * 64)
 
 
-@pytest.mark.skipif(sys.platform != "linux", reason="只在 Linux 挂载 WebKit")
-def test_host_supplies_webkit_to_existing_install(tmp_path, monkeypatch):
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux 系统库与更新边界")
+def test_system_webkit_only(tmp_path, artifact):
+    folder, _ = artifact
     source = tmp_path / "source"
-    webkit = source / "webkit"
-    helpers = webkit / "webkit2gtk-4.1"
-    helpers.mkdir(parents=True)
-    (source / payload.HOST).write_bytes(b"host")
-    (source / "licenses").mkdir()
-    (source / "licenses/LICENSE").write_text("notice")
-    for lib in ("libwebkit2gtk-4.1.so.0", "libjavascriptcoregtk-4.1.so.0", "libmanette-0.2.so.0"):
-        (webkit / lib).write_bytes(b"lib")
-    for name in ("WebKitNetworkProcess", "WebKitWebProcess", "WebKitGPUProcess"):
-        (helpers / name).touch(mode=0o755)
-    folder = tmp_path / "host"
-    payload.export(folder, payload.LINUX, "host", source, None)
-    pin = payload.sha(folder / "part.json")
-    payload.verify(folder, "host", pin)
+    (source / "webkit").mkdir()
+    (source / "webkit/libmanette-0.2.so.0").touch()
+    clean = tmp_path / "clean"
+    payload.export(clean, payload.LINUX, "host", source, None)
+    assert {p.name for p in (clean / "payload").iterdir()} == {payload.HOST}
+
     root = folder / "payload"
-    assert (root / "licenses/LICENSE").read_text() == "notice"
-    cli = SimpleNamespace(app=tmp_path / "old", host=root / payload.HOST)
-    monkeypatch.setattr(session, "_system_webkit", lambda: False)
-    monkeypatch.setattr(session.shutil, "which", lambda _: "/usr/bin/bwrap")
-    command = session.Session._host_command(cli, "--verify-webview")
-    assert command[0] == "bwrap" and root / "webkit" in command
-    monkeypatch.setattr(session, "_system_webkit", lambda: True)
-    assert session.Session._host_command(cli, "--host-info") == [cli.host, "--host-info"]
-    monkeypatch.setattr(session, "_system_webkit", lambda: False)
-    monkeypatch.setattr(session.shutil, "which", lambda _: None)
-    with pytest.raises(ValueError, match="bubblewrap"):
-        session.Session._host_command(cli)
-    (root / "webkit/webkit2gtk-4.1/WebKitNetworkProcess").chmod(0o644)
-    with pytest.raises(ValueError, match="WebKitNetworkProcess"):
-        payload.verify(folder, "host", pin)
-    (helpers / "WebKitWebProcess").unlink()
-    with pytest.raises(ValueError, match="WebKitWebProcess"):
-        payload.export(tmp_path / "bad", payload.LINUX, "host", source, None)
+    (root / "webkit").mkdir()
+    (root / "webkit/libwebkit2gtk-4.1.so.0").touch()
+    doc = json.loads((folder / "part.json").read_bytes())
+    doc["files"], doc["size"] = payload._inventory(root, payload.LINUX)
+    manifest = folder / "part.json"
+    manifest.write_text(json.dumps(doc))
+    with pytest.raises(ValueError, match="系统 WebKitGTK"):
+        payload.verify(folder, "host", payload.sha(manifest))
+
+    (source / "system-package").touch()
+    with pytest.raises(ValueError, match="系统包管理器"):
+        session.original(source)
