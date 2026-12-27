@@ -1,0 +1,29 @@
+version = 1
+
+# 沿用原仓的版权声明。文件头或相邻 .license 中的明确标注优先。
+# 历史贡献署名见 README。新增外部材料须按其来源单独标注。
+[[annotations]]
+path = [
+    ".gitignore", "*.md", "*.toml", "ghrah/*.toml",
+    "pytest.ini", "tsconfig.web.json", "contracts/observer/**", "scripts/*.py",
+    "ghrah-observer-backend/**", "ghrah-observer-web/**", "ghrah-web-style/**",
+    "ghrah-observer-tauri/.gitignore", "ghrah-observer-tauri/Cargo.*", "ghrah-observer-tauri/README.md",
+    "ghrah-observer-tauri/packaging/**", "ghrah-observer-tauri/startup/**", "ghrah-observer-tauri/tests/**",
+    "ghrah-observer-tauri/src-tauri/*.rs", "ghrah-observer-tauri/src-tauri/*.toml",
+    "ghrah-observer-tauri/src-tauri/*.json", "ghrah-observer-tauri/src-tauri/src/**",
+    "ghrah-observer-tauri/src-tauri/permissions/*.toml",
+]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 chenxya <chenxya@ghrah.org>"
+SPDX-License-Identifier = "Apache-2.0"
+
+# 由启动页内联 SVG 生成的图标，原稿和生成方式见 README。
+[[annotations]]
+path = [
+    "ghrah-observer-tauri/src-tauri/icons/icon.icns",
+    "ghrah-observer-tauri/src-tauri/icons/icon.ico",
+    "ghrah-observer-tauri/src-tauri/icons/icon.png",
+]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 chenxya <chenxya@ghrah.org>"
+SPDX-License-Identifier = "Apache-2.0"

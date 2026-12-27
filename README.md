@@ -73,3 +73,11 @@ GHRAH_CHAIN_ACCEPTANCE_GENERATION="$GENERATION" \
 只升级宿主时仅传 `--host 目录 摘要`。原版宿主只能使用随包解释器，首次切换基础环境时须已有支持接管的宿主，或同时提供 `--host`。之后可单独指定 `--base 目录 摘要`。应用更新只需指定 `--plan` 和索引。可用原代的计划先接管，再单独升级应用。每次新操作使用新操作号。没有保存好文档时，停留在预览即可。
 
 中断后执行 `./desktop-update "$APP" status` 查看 `pending` 和历史回执。确认窗口已关闭后执行 `./desktop-update "$APP" recover --saved --operation desk-01`。恢复会核对系统代，保留当前用户数据。工具链已经确认时补齐桌面确认。显示 `manual` 时请保留两代、原程序、快照和回执，先检查数据兼容性。不要卸载原解释器或删除 `slots`。详情见[工具包导出与兼容条件](ghrah-observer-tauri/README.md)。
+
+## 许可与署名
+
+本仓项目源码采用 [Apache-2.0](LICENSE)。[REUSE.toml](REUSE.toml) 沿用原仓的版权声明，文件头和相邻 `.license` 文件中的明确标注优先。外部依赖和随附材料各自保留上游许可。
+
+迁仓时的 Git 作者署名包括 chenxya、AndrewY。完整贡献记录见 `git log`。此处按历史记录致谢，版权归各自权利人所有。
+
+桌面图标由[生成脚本](ghrah-observer-tauri/packaging/icons.mjs)从[启动页](ghrah-observer-tauri/startup/index.html)中的 SVG 生成。更新图标时同步核对原稿和三个输出文件。

@@ -1,6 +1,7 @@
 {
   "name": "@ghrah/observer-web",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "exports": {
     "./host": { "types": "./src/host-contract.ts" }

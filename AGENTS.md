@@ -7,3 +7,8 @@
 - Python 使用 uv 和 CPython 3.15，公开函数带类型和中文说明。生产文件上限 600 行，测试文件上限 800 行。Web 使用严格 TypeScript、Node 26 和 pnpm 12。文档和提交描述用中文，提交遵循 Conventional Commits。
 - 按 [README](README.md) 从干净检出构建，核对摘要、安装态与浏览器行为。运行 `ruff check .`、`ruff format --check .`。宿主改动另按[原生交付说明](ghrah-observer-tauri/README.md)检查 Cargo 锁、平台制品及隔离实例。不要发布同版本同修订但内容不同的系统包。
 - 独立测试只依赖本仓、公开制品与工具缓存。需要复核旧组合时，可将 `OBSERVER_INTEGRATION_ROOT` 指向锁定的旧源码检出，再跑后端、壳及主题测试，增加旧服务定义、三条上传路由、应用导入和样式检查。其余依赖完整源码布局的历史浏览器场景在原组合中复验。
+
+## 版权与 SPDX
+
+- 按 [README](README.md#许可与署名) 保留原署名。新增源码优先在文件头写明真实的 `SPDX-FileCopyrightText` 和 `SPDX-License-Identifier`。不能写注释时用相邻的 `.license` 文件或 [REUSE.toml](REUSE.toml) 中的明确路径。不要从 Git 作者名推定版权归属。
+- 引入或更新外部材料时核对出处、版本、许可、版权和适用的 NOTICE。保留上游声明，避免套用项目默认署名。同步核对包清单及 [LICENSE](LICENSE) 与 [标准许可副本](LICENSES/Apache-2.0.txt)，在仓库根运行 `reuse lint`。
