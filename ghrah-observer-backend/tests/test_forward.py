@@ -11,6 +11,19 @@ from ghrah_kernel.protocol import ErrorRecord
 from ghrah_observer_backend.forward import ForwardError, invoke
 
 
+@pytest.mark.parametrize("code", ["REVISION_CONFLICT", "ABILITY_VERSION_MISMATCH"])
+def test_member_conflict_preserves_effect(code: str) -> None:
+    """过期授权和版本不符都需刷新后再确认，保留无副作用的结算信息。"""
+    import json
+
+    from ghrah_observer_backend.http_errors import failure
+
+    effect = "PROVIDER_REPORTED_NO_EFFECT"
+    response = failure(ForwardError(code, effect, "内部详情"))
+    assert response.status == 409
+    assert json.loads(response.body) == {"error": code, "effect": effect}
+
+
 @pytest.mark.parametrize("cleanup", ["ok", "lost", "remote"])
 @pytest.mark.parametrize("outcome", ["success", "refused", "undelivered", "lost", "cancelled"])
 async def test_cleanup_preserves_settlement(cleanup: str, outcome: str, caplog) -> None:

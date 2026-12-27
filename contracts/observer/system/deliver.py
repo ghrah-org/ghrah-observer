@@ -178,12 +178,12 @@ def main() -> None:
             receipt["pnpm_lock_sha256"] = _sha(ROOT / "ghrah-observer-web/pnpm-lock.yaml")
         if not args.only:
             backend = packages[BACKEND]
-            expected = {
-                "id": BACKEND,
-                "version": "=" + backend["version"],
-                "revision": backend["revision"],
-            }
-            if packages[SHELL]["requires"] != [expected]:
+            (required,) = packages[SHELL]["requires"]
+            if (
+                required["id"] != BACKEND
+                or required["version"] != "=" + backend["version"]
+                or required["revision"] > backend["revision"]
+            ):
                 raise ValueError("Web 壳所需的最低后端修订与本组不符")
         if source and _commit() != source:
             raise ValueError("构建期间检出发生变化")
