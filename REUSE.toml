@@ -27,3 +27,24 @@ path = [
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 chenxya <chenxya@ghrah.org>"
 SPDX-License-Identifier = "Apache-2.0"
+
+# 只对随附的上游原件标注。手柄映射表有独立的 zlib 声明。
+[[annotations]]
+path = "ghrah-observer-tauri/third_party/libmanette/libmanette-0.2.13.tar.xz"
+SPDX-FileCopyrightText = [
+    "2017-2018 Adrien Plazas",
+    "2024-2025 Alice Mikhaylenko",
+    "1997-2021 Sam Lantinga",
+    "1997-2025 Sam Lantinga",
+]
+SPDX-License-Identifier = "LGPL-2.1-or-later AND Zlib"
+
+[[annotations]]
+path = "ghrah-observer-tauri/third_party/libmanette/SDL.txt"
+SPDX-FileCopyrightText = "1997-2021 Sam Lantinga <slouken@libsdl.org>"
+SPDX-License-Identifier = "Zlib"
+
+[[annotations]]
+path = "ghrah-observer-tauri/third_party/libmanette/SDL_GameControllerDB.txt"
+SPDX-FileCopyrightText = "1997-2025 Sam Lantinga <slouken@libsdl.org>"
+SPDX-License-Identifier = "Zlib"
