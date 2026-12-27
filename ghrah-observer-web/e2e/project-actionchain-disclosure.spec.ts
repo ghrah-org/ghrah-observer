@@ -6,7 +6,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { root, start, writeAgentconfManifest } from "./observer-runtime.ts";
+import { projectBin, startProject } from "./observer-runtime.ts";
 
 const execute = promisify(execFile);
 const conversation = { package: "ghrah.core", version: "0.1.0", member: "conversation", kind: "operation" };
@@ -44,13 +44,13 @@ test("ActionChain 逐层显示输入、进度、持久回复和中断日志", as
       response.writeHead(400).end();
     }
   });
-  let runtime: Awaited<ReturnType<typeof start>> | undefined;
+  let runtime: Awaited<ReturnType<typeof startProject>> | undefined;
 
   try {
     await new Promise<void>((resolve) => model.listen(0, "127.0.0.1", resolve));
     const address = model.address();
     if (!address || typeof address === "string") throw new Error("模型端点缺少端口");
-    await execute(join(root, ".venv/bin/python"), ["-c", `
+    await execute(join(projectBin, "python"), ["-c", `
 import sys
 from pathlib import Path
 from agentconf import AgentsConfig
@@ -60,8 +60,7 @@ with AgentsConfig(Path(sys.argv[1])) as config:
 `, database, `http://127.0.0.1:${address.port}/v1`]);
     const workspace = join(directory, "workspace");
     await mkdir(workspace);
-    const manifest = await writeAgentconfManifest(directory, database);
-    runtime = await start(manifest, join(directory, "control.sock"), { agentconf: database });
+    runtime = await startProject(directory, database);
     const url = runtime.url;
     const call = async (path: string, data: object) => {
       const response = await request.post(url + "/api/" + path, { data });

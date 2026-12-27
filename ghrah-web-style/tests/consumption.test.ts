@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import test from "node:test";
 import { parse } from "postcss";
 import ts from "typescript";
@@ -13,8 +14,8 @@ const subject = "ghrah-subject/web/src/";
 const core = "ghrah-core/web/src/";
 const agentconf = "ghrah-agentconf-client/web/src/styles.ts";
 const templates = subject + "template-styles.ts";
-const migrated = [
-  "ghrah-observer-web/src/style.css", "ghrah-observer-web/src/desktop/style.css",
+const integration = process.env.OBSERVER_INTEGRATION_ROOT;
+const consumers = [
   ...["styles.ts", "instance-styles.ts", "room-workspace-styles.ts", "settings-styles.ts", "appearance-styles.ts",
     "agent-action-chain-styles.ts", "composer/composer.ts", "composer/message-input-styles.ts",
     "room/room.ts", "room/project-room-styles.ts", "room/attachment-view.ts",
@@ -27,7 +28,8 @@ const migrated = [
 ];
 
 function styles(path: string) {
-  const input = readFileSync(new URL(path, root), "utf8");
+  const source = path.endsWith(".css") ? new URL(path, root) : join(integration!, path);
+  const input = readFileSync(source, "utf8");
   if (path.endsWith(".css")) return parse(input, { from: path });
   const file = ts.createSourceFile(path, input, ts.ScriptTarget.Latest);
   const sheets: string[] = [];
@@ -46,7 +48,8 @@ function styles(path: string) {
   return parse(sheets.join("\n"), { from: path });
 }
 
-for (const path of migrated) {
+const shell = ["ghrah-observer-web/src/style.css", "ghrah-observer-web/src/desktop/style.css"];
+for (const path of integration ? [...shell, ...consumers] : shell) {
   test(`${path} 遵循公共样式变量契约`, () => {
     let tokenCount = 0;
     styles(path).walkDecls(({ prop, value }) => {

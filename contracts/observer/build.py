@@ -4,6 +4,7 @@
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -43,6 +44,8 @@ def _wheel(stage: Path, out: Path) -> Path:
             str(out),
         ],
         cwd=stage,
+        # 复现首版客户端使用的 Hatchling 时间戳，隔离系统包的构建时间设置。
+        env={**os.environ, "SOURCE_DATE_EPOCH": "1580601600"},
         check=True,
     )
     (wheel,) = out.glob("ghrah_observer_client-*.whl")

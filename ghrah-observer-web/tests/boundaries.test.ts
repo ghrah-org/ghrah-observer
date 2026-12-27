@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import ts from "typescript";
@@ -25,16 +26,24 @@ test("目录和桌面协议可在没有 DOM、网络和 Vue 的类型环境中�
 test("构件只从公共入口引用宿主类型，壳和构件使用同一 Vue 模块", () => {
   const shell = JSON.parse(text("ghrah-observer-web/package.json"));
   assert.deepEqual(shell.exports, { "./host": { types: "./src/host-contract.ts" } });
-  for (const pkg of ["ghrah-observer-web", "ghrah-agentconf-client/web", "ghrah-core/web", "ghrah-subject/web"]) {
-    const manifest = JSON.parse(text(pkg + "/package.json"));
+  const alias = /--alias:vue=\/shell\/vue\.js --external:\/shell\/vue\.js/;
+  assert.match(shell.scripts.build, alias);
+  checkImports(fileURLToPath(new URL("contracts/observer/sample", root)));
+  const integration = process.env.OBSERVER_INTEGRATION_ROOT;
+  if (!integration) return;
+  for (const pkg of ["ghrah-agentconf-client/web", "ghrah-core/web", "ghrah-subject/web"]) {
+    const base = join(integration, pkg);
+    const manifest = JSON.parse(readFileSync(join(base, "package.json"), "utf8"));
     assert.equal(manifest.dependencies?.vue ?? manifest.devDependencies.vue, shell.dependencies.vue);
-    assert.match(manifest.scripts.build, /--alias:vue=\/shell\/vue\.js --external:\/shell\/vue\.js/);
-    if (pkg === "ghrah-observer-web") continue;
-    const base = pkg + "/src/";
+    assert.match(manifest.scripts.build, alias);
+    checkImports(join(base, "src"));
+  }
+
+  function checkImports(base: string) {
     let imported = false;
-    for (const file of readdirSync(new URL(base, root), { recursive: true, encoding: "utf8" })) {
-      if (!file.endsWith(".ts")) continue;
-      const source = ts.createSourceFile(file, text(base + file), ts.ScriptTarget.Latest);
+    for (const file of readdirSync(base, { recursive: true, encoding: "utf8" })) {
+      if (!file.endsWith(".ts") || file.includes("node_modules")) continue;
+      const source = ts.createSourceFile(file, readFileSync(join(base, file), "utf8"), ts.ScriptTarget.Latest);
       for (const statement of source.statements) {
         if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) continue;
         const name = statement.moduleSpecifier.text;
@@ -44,7 +53,7 @@ test("构件只从公共入口引用宿主类型，壳和构件使用同一 Vue 
         imported = true;
       }
     }
-    assert.ok(imported, pkg);
+    assert.ok(imported, base);
   }
 });
 

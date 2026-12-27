@@ -24,22 +24,16 @@ mei recipe build ghrah-observer-backend --out dist/backend-build
 mei recipe build ghrah/observer-web.toml --out dist/web-build
 ```
 
-后端的输入都在自身目录。Web 配方位于壳与主题的共同上级，仅读取配方所列的两个子目录文件和 `tsconfig.web.json`。主题生成器只用 Node 内置模块。两者均无需根级依赖锁、共享 node_modules、应用源码或示例服务定义。旧组合配方仅提供旧服务定义时，后端构建钩子仍会校验并装入该定义。
+后端的输入都在自身目录。Web 配方位于壳与主题的共同上级，仅读取配方所列的两个子目录文件和 `tsconfig.web.json`。主题生成器只用 Node 内置模块。两者均无需根级依赖锁、共享 node_modules、应用源码或示例服务定义。独立构建只接受后端自己的服务声明。
 
 交付脚本检查 mei 回读记录、文件表、依赖、导出和来源提交。在独立环境中用锁定的依赖安装 Kernel 和后端，验证发布接口与服务声明。交付目录含系统包、构建记录、`receipt.json` 和 `SHA256SUMS`。交付后端时另附 wheel、服务声明和运行依赖锁。同名 wheel 按系统包的修订及摘要识别。
 
 ## 用安装代联验
 
-[空桌面清单](minimal.toml)只组合四包。用发行构建工具从本地归档生成测试批次，在新实例复装。再用装有 Playwright 和 Chromium 的 Web 工程核验。下例依赖原仓的组合脚本和锁，`TOOLS_PYTHON` 是已安装 mei 与 ghrah-toolchain 的解释器，`KERNEL_PACKAGE` 和 `MANAGER_PACKAGE` 分别指向 Kernel 修订 4 和管理器修订 6 的系统包。临时目录应使用短路径，以免超出 Unix 套接字长度上限。
+[空桌面清单](minimal.toml)只组合四包。发行方将 Kernel 修订 4、服务管理器修订 6 和本仓两个系统包装入空根，按清单生成测试组合，再从本地软件源复装。也可选用包含这两个包的主版安装代。将 `GENERATION` 指向可信的临时安装代目录，保证本机测试端口空闲。先按[独立仓说明](../../../README.md)准备 Web 依赖和 Chromium。
 
 ```sh
-export UV_OFFLINE=1 UV_NO_INDEX=1 UV_FIND_LINKS="$WHEELS"
-"$TOOLS_PYTHON" scripts/build_package_releases.py --out dist/observer-test \
-  --layout contracts/observer/system/minimal.toml --profile-revision 1 \
-  "$KERNEL_PACKAGE" "$MANAGER_PACKAGE" dist/observer/*.ghpkg
-"$TOOLS_PYTHON" scripts/verify_package_releases.py dist/observer-test
-node ghrah-observer-web/check-installed.mts \
-  dist/observer-test/instances/observer-minimal/current dist/observer/receipt.json
+node ghrah-observer-web/check-installed.mts "$GENERATION" dist/observer/receipt.json
 ```
 
 浏览器验收器仅用于可信测试批次，会启动安装代中的程序。它先比对两包摘要和八个安装文件，再核验页面、静态资源、目录、桌面设置与正常停机。换成完整 ghrah 测试安装代时还会检查旧应用和浏览器读写副本。两种组合都使用一次性数据目录。
@@ -47,7 +41,7 @@ node ghrah-observer-web/check-installed.mts \
 | 组合 | 预期 |
 | --- | --- |
 | 空桌面与显式空应用表 | 目录为空，桌面设置无标签，编辑器入口不存在 |
-| 主版按需选入 [text-editor](../../../text-editor/README.md) | 无包时没有入口，选入时仅显示一个入口。浏览器缺少原生文件接口时可以选取文件并下载副本 |
+| 主版按需选入 `text-editor` | 无包时没有入口，选入时仅显示一个入口。浏览器缺少原生文件接口时可以选取文件并下载副本 |
 | 旧 Subject 与管理器修订 6 | 旧应用缺少启动声明，安装预检拒绝，须配套切换 |
 | 最低宿主版本高于 1 或缺必需能力的应用 | 隐藏且不加载。仅缺可选能力的应用可以降级运行 |
 | Web 壳修订 6 与后端修订 7 | 依赖求解拒绝 |

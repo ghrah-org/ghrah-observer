@@ -2,6 +2,7 @@
 """在可信宿主入口核验登记契约、兼容调用形状和授权。"""
 
 import ast
+import os
 from dataclasses import replace
 from pathlib import Path
 from unittest.mock import AsyncMock
@@ -32,9 +33,12 @@ UPLOAD = {"append": "append", "finish": "finish", "abort": "abort", "max_bytes":
 DESC = {"component": "app", "node": "node", "module": "app.js", "routes": [ROUTE], "target": "/app"}
 
 
-def test_legacy_recipe_service_matches_backend():
-    legacy = ROOT / "examples/subject-project-v2/services/observer.toml"
-    assert legacy.read_bytes() == SERVICE.read_bytes()
+def test_installed_service_matches_backend():
+    installed = Path(provider_host.__file__).parents[1] / "observer.toml"
+    assert installed.read_bytes() == SERVICE.read_bytes()
+    if root := os.getenv("OBSERVER_INTEGRATION_ROOT"):
+        legacy = Path(root) / "examples/subject-project-v2/services/observer.toml"
+        assert legacy.read_bytes() == SERVICE.read_bytes()
 
 
 def test_declared_actions_and_facades():

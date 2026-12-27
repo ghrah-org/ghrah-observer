@@ -1,0 +1,36 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/project-room/attachment-upload",
+    "action": "room_attachment_begin",
+    "upload": {
+      "append": "room_attachment_append",
+      "finish": "room_attachment_finish",
+      "abort": "room_attachment_abort",
+      "max_bytes": 8388608,
+      "requires_upload_token": true
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/subject/appearance/upload",
+    "action": "appearance_upload_begin",
+    "upload": {
+      "append": "appearance_upload_append",
+      "finish": "appearance_upload_finish",
+      "abort": "appearance_upload_abort",
+      "max_bytes": 8388608
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/core/ability/catalog-import",
+    "action": "import_begin",
+    "upload": {
+      "append": "import_append",
+      "finish": "import_finish",
+      "abort": "import_abort",
+      "max_bytes": 268435456
+    }
+  }
+]

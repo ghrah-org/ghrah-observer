@@ -10,11 +10,11 @@
 cargo build --release --locked --manifest-path ghrah-observer-tauri/Cargo.toml
 platform=linux-x86_64
 out=dist/desktop-update/$platform
-uv run --no-sync python scripts/export_desktop.py update --target tauri --platform "$platform" \
+python3.15 -I -B scripts/export_desktop.py update --target tauri --platform "$platform" \
   --part launcher --out "$out/launcher"
-uv run --no-sync python scripts/export_desktop.py update --target tauri --platform "$platform" \
+python3.15 -I -B scripts/export_desktop.py update --target tauri --platform "$platform" \
   --part host --host ghrah-observer-tauri/target/release --out "$out/host"
-uv run --no-sync python scripts/export_desktop.py update --target tauri --platform "$platform" \
+python3.15 -I -B scripts/export_desktop.py update --target tauri --platform "$platform" \
   --part base --runtime "$RUNTIME" --tools "$TOOLS" --out "$out/base"
 ```
 
@@ -38,4 +38,9 @@ uv run --no-sync python scripts/export_desktop.py update --target tauri --platfo
 
 ## 联合更新回归
 
-运行 `cargo test --locked --manifest-path ghrah-observer-tauri/Cargo.toml` 和 `uv run --no-sync pytest ghrah-observer-tauri/tests -q`。在隔离的 Linux 图形会话中可设置 `GHRAH_DESKTOP_TRANSITION` 指向受信任的 JSON 文件。字段 `app`、`host`、`base`、`plan`、`old_index`、`index` 为绝对路径，`host_sha256` 和 `base_sha256` 是两份清单摘要。选择能验证数据兼容的两版组合，确保本机 4112 端口空闲。测试在临时用户目录安装，首次确认前中断进程，按原操作号恢复，再以新操作号完成升级。
+运行 `cargo test --locked --manifest-path ghrah-observer-tauri/Cargo.toml` 和 `.venv/bin/python -I -B -m pytest ghrah-observer-tauri/tests -q`。在隔离的 Linux 图形会话中可设置 `GHRAH_DESKTOP_TRANSITION` 指向受信任的 JSON 文件。字段 `app`、`host`、`base`、`plan`、`old_index`、`index` 为绝对路径，`host_sha256` 和 `base_sha256` 是两份清单摘要。确保本机 4112 端口空闲。测试在临时用户目录安装并在首次确认前中断进程。对能验证兼容的两版组合，按原操作号恢复，再以新操作号完成升级。跨版本启动后无法证明数据兼容时指定 `rollback` 为 `manual-after-start`，验证保留新数据与人工处置记录。
+
+
+## 兼容已有发行组合
+
+只有从旧组合为目标平台准备成员包时才使用 `packaging/prepare_release.py prepare`。发行方通过 `--recipes` 传入与该批次匹配的集中配方目录，其中包含 `subject-project.toml`、`extensions.toml`、`recipe.toml`。目标机的 `assemble` 只消费准备好的归档和发行清单。独立导出宿主、启动器和基础环境无需集中配方。

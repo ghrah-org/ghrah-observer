@@ -26,7 +26,7 @@ pnpm --dir sample install --frozen-lockfile --ignore-scripts
 pnpm --dir sample test
 ```
 
-单项交付只运行对应命令。Python 样本核对两条导入路径和错误效果。Web 样本从本地归档编译 [最小构件](sample/demo.ts)，同时检查[不允许的调用](sample/limits.ts)。编译后的 `demo.js` 可通过环境变量 `OBSERVER_SAMPLE_JS` 指定绝对路径，在已构建 Web 壳和主题的源码仓运行 `pnpm --filter @ghrah/observer-web exec playwright test page-recovery`，用真实壳加载该文件。
+单项交付只运行对应命令。Python 样本核对两条导入路径和错误效果。Web 样本从本地归档编译 [最小构件](sample/demo.ts)，同时检查[不允许的调用](sample/limits.ts)。编译后的 `demo.js` 可通过环境变量 `OBSERVER_SAMPLE_JS` 指定绝对路径，在已构建 Web 壳和主题的源码仓运行 `pnpm --dir ghrah-observer-web exec playwright test page-recovery`，用真实壳加载该文件。
 
 ## 登记和失败处理
 
@@ -84,6 +84,6 @@ optional = ["quote"]
 
 ## 旧组合兼容
 
-静态桌面应用由发行组合把 Web 资源目录投影到 `/desktop_modules/<组件名>`。该目录的 [application.json](../../text-editor/application.json) 声明组件名、单个 JavaScript 入口和应用要求。可选字段 `titleEn` 提供英文标题。后端只为明确选入的模块建立带文件摘要的同源地址。它没有服务路由，不接受服务接管，也不出现在普通页目录。无应用的组合仍能使用桌面设置。旧根构件沿用标签和借还许可。
+静态桌面应用由发行组合把 Web 资源目录投影到 `/desktop_modules/<组件名>`。该目录的 `application.json` 声明组件名、单个 JavaScript 入口和应用要求。可选字段 `titleEn` 提供英文标题。后端只为明确选入的模块建立带文件摘要的同源地址。它没有服务路由，不接受服务接管，也不出现在普通页目录。无应用的组合仍能使用桌面设置。旧根构件沿用标签和借还许可。
 
 桌面快照的 `applications` 按精确发布给出标题、标签和文件许可，借出、接纳仍由 `lenders` 和 `hosts` 列出。请配套切换后端与壳，旧快照中的 `editor` 入口已移除。

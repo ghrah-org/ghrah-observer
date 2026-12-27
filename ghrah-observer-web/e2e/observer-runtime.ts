@@ -29,17 +29,24 @@ interface Ready {
   services: Record<string, { pid: number | null; details: Record<string, unknown> }>;
 }
 
+const generation = process.env.GHRAH_CHAIN_ACCEPTANCE_GENERATION;
+export const projectBin = generation ? join(generation, "env/.venv/bin") : join(root, ".venv/bin");
+
+export async function startProject(directory: string, database: string) {
+  const socket = join(directory, "control.sock");
+  if (generation) return start(join(generation, "runtime-plan.json"), socket, { agentconf: database });
+  return start(await writeAgentconfManifest(directory, database), socket);
+}
+
 export async function start(manifest: string, socket: string, release?: { agentconf: string }) {
-  const generation = release && process.env.GHRAH_CHAIN_ACCEPTANCE_GENERATION;
   let python = join(root, ".venv/bin/python");
   let cwd = root;
   let env = process.env;
   let command = [join(root, "ghrah-service-manager/tests/fixture_runtime.py"), "--fixture", manifest, "--control-socket", socket];
   if (generation && release) {
     // 安装代的运行描述受摘要保护。沿用发布端口，串行运行，在独立 HOME 中准备默认模型库。
-    const file = join(generation, "runtime-plan.json");
-    python = join(generation, "env/.venv/bin/python");
-    cwd = dirname(manifest);
+    python = join(projectBin, "python");
+    cwd = dirname(socket);
     env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
       !key.startsWith("GHRAH_") && !key.startsWith("AGENTCONF_")));
     Object.assign(env, { HOME: cwd, XDG_CONFIG_HOME: cwd, GHRAH_HOME: cwd });
@@ -48,7 +55,7 @@ export async function start(manifest: string, socket: string, release?: { agentc
     if (existsSync(release.agentconf)) {
       await copyFile(release.agentconf, join(models, "config.db"));
     }
-    command = ["-I", "-B", "-m", "ghrah_service_manager", "--runtime-plan", file,
+    command = ["-I", "-B", "-m", "ghrah_service_manager", "--runtime-plan", manifest,
       "--data-root", join(cwd, "data"), "--instance-root", cwd, "--control-socket", socket];
   }
   const runtime = spawn(python, command, { cwd, env, stdio: ["ignore", "pipe", "pipe"] });
@@ -72,7 +79,7 @@ export async function start(manifest: string, socket: string, release?: { agentc
     expect(result, stderr).toBe(0);
   }
   async function control(action: "start" | "stop", service: string) {
-    await execute(join(root, ".venv/bin/ghrah-servicectl"), ["--socket", socket, action, service]);
+    await execute(join(release ? projectBin : join(root, ".venv/bin"), "ghrah-servicectl"), ["--socket", socket, action, service]);
   }
   try {
     await expect.poll(() => ready?.event ?? (stderr || runtime.exitCode)).toBe("ready");

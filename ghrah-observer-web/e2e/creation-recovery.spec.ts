@@ -2,15 +2,14 @@ import { expect, test } from "@playwright/test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { start, writeAgentconfManifest } from "./observer-runtime.ts";
+import { startProject } from "./observer-runtime.ts";
 
 test("创建已提交但连接中断，桌面可核对结果，普通页只在用户确认后按原编号对账", async ({ page, context, request }) => {
   const directory = await mkdtemp(join(tmpdir(), "ghrah-confirm-"));
   let runtime;
   try {
     const database = join(directory, "agentconf.db");
-    const manifest = await writeAgentconfManifest(directory, database);
-    runtime = await start(manifest, join(directory, "control.sock"), { agentconf: database });
+    runtime = await startProject(directory, database);
     const url = runtime.url;
     async function post(path: string, data: object) {
       const result = await request.post(url + "/api/subject/" + path, { data });

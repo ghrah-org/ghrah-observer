@@ -21,7 +21,6 @@ from mei.package_allocation import encode_record
 from mei.package_runtime import verify_packages
 from mei.recipe import load_recipe
 
-ROOT = Path(__file__).resolve().parents[2]
 MANAGER = "ghrah-service-manager"
 LAYOUT = "packages.toml"
 PINS = "runtime-requirements.txt"
@@ -37,11 +36,16 @@ def _portable(path: Path) -> None:
 
 
 def _project(
-    source: Path, plan: dict, directory: Path, replacements: dict[str, dict[str, Path]], target: str
+    source: Path,
+    plan: dict,
+    directory: Path,
+    replacements: dict[str, dict[str, Path]],
+    target: str,
+    recipes: Path,
 ) -> None:
     definitions = {}
     for recipe in ("subject-project", "extensions", "recipe"):
-        definitions.update(tomllib.loads((ROOT / f"ghrah/{recipe}.toml").read_text())["packages"])
+        definitions.update(tomllib.loads((recipes / f"{recipe}.toml").read_text())["packages"])
     stage = []
     packages = {}
     for name, entry in plan["packages"].items():
@@ -96,7 +100,13 @@ def _project(
 
 
 def _prepare(
-    source: Path, manager: Path, target: str, out: Path, observer: Path | None, shell: Path | None
+    source: Path,
+    manager: Path,
+    target: str,
+    out: Path,
+    observer: Path | None,
+    shell: Path | None,
+    recipes: Path,
 ) -> None:
     plan = json.loads((source / "runtime-plan.json").read_bytes())
     if plan["schema"] != 3 or plan["id"] != "ghrah" or "observer" not in plan["boot"]:
@@ -116,7 +126,7 @@ def _prepare(
     out.mkdir(parents=True)
     with tempfile.TemporaryDirectory() as temp:
         work = Path(temp)
-        _project(source, plan, work / "ghrah", replacements, target)
+        _project(source, plan, work / "ghrah", replacements, target, recipes)
         stage_static(load_recipe(work), work / "stage")
         write_batch(work / "stage/packages", work / "archives")
         build_index(out / "index", list((work / "archives").glob("*.ghpkg")))
@@ -173,6 +183,7 @@ def main() -> None:
     commands = parser.add_subparsers(dest="action", required=True)
     prepare = commands.add_parser("prepare")
     prepare.add_argument("--release", type=Path, required=True)
+    prepare.add_argument("--recipes", type=Path, required=True, help="发行方提供的锁定配方目录")
     prepare.add_argument("--manager", type=Path, required=True)
     prepare.add_argument("--observer-wheel", type=Path)
     prepare.add_argument("--shell", type=Path)
@@ -193,6 +204,7 @@ def main() -> None:
             args.out.resolve(),
             args.observer_wheel,
             args.shell,
+            args.recipes,
         )
     else:
         _assemble(args.source.resolve(), args.out.resolve(), args.revision)
