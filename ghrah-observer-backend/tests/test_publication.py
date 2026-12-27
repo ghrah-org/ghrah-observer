@@ -8,8 +8,16 @@ from unittest.mock import AsyncMock
 
 import pytest
 from ghrah_kernel.provider import ProviderFault, ProviderResult
-from ghrah_observer_backend.publication import REGISTRY_CONTRACT, publish_ui
+from ghrah_observer_backend.publication import publish_ui
 from registry_fixture import Registry, publisher
+
+# 联合安装时旧路径由客户端兼容包提供，只公开 publish_ui。
+try:
+    from ghrah_observer_client import REGISTRY_CONTRACT
+except ModuleNotFoundError as exc:
+    if exc.name != "ghrah_observer_client":
+        raise
+    from ghrah_observer_backend.publication import REGISTRY_CONTRACT
 
 ROOT = Path(__file__).resolve().parents[2]
 SAMPLE = json.loads((ROOT / "contracts/observer/sample/publication.json").read_bytes())
