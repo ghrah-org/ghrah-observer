@@ -3,6 +3,7 @@
 
 import json
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -11,6 +12,13 @@ from desktop_payload import CONTRACT, HOST, sha, slot, target, verify
 
 BINARY = HOST + (".exe" if os.name == "nt" else "")
 PYTHON = "python/cpython-3.15.2-windows-x86_64-none/python.exe" if os.name == "nt" else "bin/python"
+
+
+def _system_webkit() -> bool:
+    helpers = Path("/usr/lib/webkit2gtk-4.1")
+    return Path("/usr/lib/libwebkit2gtk-4.1.so.0").is_file() and all(
+        os.access(helpers / name, os.X_OK) for name in ("WebKitNetworkProcess", "WebKitWebProcess")
+    )
 
 
 def original(app: Path) -> dict:
@@ -73,12 +81,15 @@ class Session:
 
     def _host_command(self, *args: str) -> list:
         command = [self.host, *args]
-        webkit = self.app / "webkit"
-        if (
-            os.name != "nt"
-            and not Path("/usr/lib/libwebkit2gtk-4.1.so.0").exists()
-            and webkit.is_dir()
-        ):
+        if os.name == "nt":
+            return command
+        # 原始安装可能来自仅依赖系统 WebKit 的媒介。宿主槽位独立提供兼容库。
+        webkit = self.host.parent / "webkit"
+        if not webkit.is_dir():
+            webkit = self.app / "webkit"
+        if webkit.is_dir() and not _system_webkit():
+            if not shutil.which("bwrap"):
+                raise ValueError("使用随附 WebKit 需要安装 bubblewrap")
             return [
                 "bwrap",
                 "--bind",

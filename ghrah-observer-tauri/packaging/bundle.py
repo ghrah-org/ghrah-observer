@@ -186,6 +186,12 @@ def _offline(root: Path, source: Path) -> None:
 
 def _webkit(usr: Path, root: Path) -> None:
     """可选的 Arch WebKitGTK 只读库视图，输入为已验证系统包解出的 usr。"""
+    # 此入口使用 -I 运行，只从同一份已检出的打包工具导入。
+    sys.path.insert(0, str(HERE))
+    try:
+        from desktop_payload import check_webkit
+    finally:
+        sys.path.pop(0)
     dest = root / "webkit"
     dest.mkdir()
     for pat in (
@@ -200,6 +206,7 @@ def _webkit(usr: Path, root: Path) -> None:
         for path in sources:
             shutil.copy2(path, dest / path.name, follow_symlinks=False)
     shutil.copytree(usr / "lib/webkit2gtk-4.1", dest / "webkit2gtk-4.1")
+    check_webkit(dest)
     for name in ("webkit2gtk-4.1", "woff2"):
         shutil.copytree(usr / "share/licenses" / name, root / "licenses" / name)
 
