@@ -3,11 +3,14 @@
 
 import hashlib
 import json
+import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
 from collections.abc import Callable
+from contextlib import suppress
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -124,10 +127,10 @@ def _publish(stage: Path, app: Path, existing: bool, apply: Callable[[], None]) 
             for name in reversed(saved):
                 _move(old / name, app / name)
             raise
-    except BaseException:
+    except BaseException as error:
         # 恢复也遇到文件占用时绝不能清理尚未归位的旧程序。
         if any(old.iterdir()):
-            print(f"请保留备份目录以恢复旧程序 {old}", file=sys.stderr)
+            error.add_note(f"请保留备份目录以恢复旧程序 {old}")
         else:
             shutil.rmtree(work, ignore_errors=True)
         raise
@@ -150,12 +153,48 @@ def main() -> None:
     state.mkdir(parents=True, exist_ok=True)
     base = app / "runtime/python" / Path(sys.base_prefix).name
     with runtime._install_lock(state):
-        try:
-            _deploy(stage, app, base, state, runtime, psutil)
-        except Exception as error:
-            (state / "install-error.txt").write_text(str(error), encoding="utf-8")
-            raise
-        (state / "install-error.txt").unlink(missing_ok=True)
+        _deploy(stage, app, base, state, runtime, psutil)
+        with suppress(OSError):
+            (state / "install-error.txt").unlink(missing_ok=True)
+
+
+def _report(error: Exception, directory: Path, state: Path) -> None:
+    # nsExec 按系统代码页解释管道输出。只让 Unicode NSIS 读取单行宽字符消息。
+    detail = str(error) or type(error).__name__
+    if isinstance(error, subprocess.CalledProcessError) and error.stderr:
+        detail = f"{error.stderr.strip()}\n{detail}"
+    if notes := getattr(error, "__notes__", None):
+        detail = "\n".join([*notes, detail])
+    message = " ".join(detail.split())[:400]
+    with suppress(OSError):
+        (directory / "install-error.u16").write_text(
+            message, encoding="utf-16-le", errors="replace"
+        )
+    with suppress(OSError):
+        (state / "install-error.txt").write_text(detail + "\n", encoding="utf-8", errors="replace")
+
+
+def _preview(runtime, state: Path, base: Path) -> tuple[dict | None, str | None]:
+    status, candidate = runtime.preview(state, base)
+    if not status or status["data"]["state"] not in {"starting", "stopping"}:
+        return status, candidate
+    generation = runtime._generation(status)
+    deadline = time.monotonic() + 15
+    while status["data"]["state"] in {"starting", "stopping"}:
+        if time.monotonic() >= deadline:
+            phase = status["data"]["state"]
+            raise ValueError(
+                f"等待实例切换超时（{phase}），请稍后重试或运行原目录的 stop-ghrah.cmd"
+            )
+        time.sleep(0.5)
+        status = runtime._cli(state, "status")
+        if runtime._generation(status) != generation:
+            raise ValueError("等待停机时安装代已改变，请重新运行安装器")
+    # 不复用等待前的预检结果。重新核对解释器、安装代及待安装的版本。
+    status, current = runtime.preview(state, base)
+    if not status or runtime._generation(status) != generation or current != candidate:
+        raise ValueError("等待停机时安装计划已改变，请重新运行安装器")
+    return status, current
 
 
 def _deploy(stage: Path, app: Path, base: Path, state: Path, runtime, psutil) -> None:
@@ -169,7 +208,7 @@ def _deploy(stage: Path, app: Path, base: Path, state: Path, runtime, psutil) ->
         ):
             raise ValueError("请先保存工作并关闭 ghrah 桌面窗口")
     _check_paths(state, stage / "runtime/release")
-    status, candidate = runtime.preview(state, base)
+    status, candidate = _preview(runtime, state, base)
     if (
         existing
         and status
@@ -177,10 +216,15 @@ def _deploy(stage: Path, app: Path, base: Path, state: Path, runtime, psutil) ->
         and (app / "host.json").read_bytes() == (stage / "host.json").read_bytes()
     ):
         return
-    if status and status["data"]["state"] != "stopped":
-        if not existing or status["data"]["state"] != "running":
-            raise ValueError("实例正在切换状态，请先正常停机")
-        runtime.stop(state)
+    if status:
+        if status["data"]["state"] == "running":
+            if not existing:
+                raise ValueError("后台实例仍在运行（running），请先从原安装目录正常停机")
+            if status["data"]["generation"] != runtime._generation(status):
+                raise ValueError("运行中的实例与当前安装代不符，请先从原安装目录正常停机")
+            runtime.stop(state)
+        else:
+            runtime.require_inactive(state, status)
     runtime.ROOT = app / "runtime"
 
     def apply() -> None:
@@ -198,4 +242,9 @@ def _deploy(stage: Path, app: Path, base: Path, state: Path, runtime, psutil) ->
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as error:
+        state = Path(os.environ.get("LOCALAPPDATA", "")) / "ghrah-observer-desktop/state"
+        _report(error, Path(__file__).resolve().parent, state)
+        sys.exit(1)

@@ -54,13 +54,25 @@ def _environment(state: Path) -> dict[str, str]:
 
 
 def _cli(state: Path, action: str, *extra: str) -> dict:
-    command = [PYTHON, "-I", "-B", "-m", "ghrah_toolchain", "distro", action, INSTANCE]
+    command = [
+        PYTHON,
+        "-I",
+        "-B",
+        "-X",
+        "utf8",
+        "-m",
+        "ghrah_toolchain",
+        "distro",
+        action,
+        INSTANCE,
+    ]
     result = subprocess.run(
         [*command, *extra, "--json"],
         env=_environment(state),
         cwd=state,
         encoding="utf-8",
         stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE if os.name == "nt" else None,
         check=True,
         timeout=300 if action in {"install", "update", "local-update"} else 10,
     )
@@ -143,6 +155,28 @@ def check_media(state: Path) -> None:
             raise ValueError("桌面已由独立启动器接管，请使用原启动器更新或恢复，保留被引用的解释器")
 
 
+def require_inactive(state: Path, status: dict) -> None:
+    """异常退出会保留 failed 诊断，须在工具链锁内另行确认进程和端口均已释放。"""
+    phase = status["data"]["state"]
+    if phase == "stopped":
+        return
+    if phase != "failed":
+        raise ValueError(f"实例状态为 {phase}，请先正常停止桌面实例")
+
+    from ghrah_toolchain.errors import ToolchainError
+    from ghrah_toolchain.instances import assert_instance_stopped
+    from ghrah_toolchain.locks import acquire_distro_lock
+
+    root = state / "instances" / INSTANCE
+    if not root.is_dir() or root.is_symlink() or root.is_junction():
+        raise ValueError("无法核实异常退出的实例目录")
+    try:
+        with acquire_distro_lock(root):
+            assert_instance_stopped(root)
+    except ToolchainError as error:
+        raise ValueError(f"上次会话异常退出，无法确认停机（failed）。{error}") from error
+
+
 def install(state: Path, base: Path | None = None) -> dict:
     """首装或切换已停机的专用实例。工具链负责快照和安装代切换。"""
     check_media(state)
@@ -150,7 +184,9 @@ def install(state: Path, base: Path | None = None) -> dict:
     if status:
         if not candidate:
             return status
-        if status["data"]["state"] != "stopped":
+        if base is not None:
+            require_inactive(state, status)
+        elif status["data"]["state"] != "stopped":
             raise ValueError("请先保存工作并停止桌面实例，再运行升级安装")
     action = "update" if status else "install"
     result = _cli(state, action, "--release", str(ROOT / "release"))
@@ -165,7 +201,9 @@ def connect(state: Path) -> dict:
     """按当前安装代启动或连接，返回原始实时回执供宿主核验。"""
     status = _cli(state, "status")
     generation = _generation(status)
-    if status["data"]["state"] == "stopped":
+    phase = status["data"]["state"]
+    if phase == "stopped" or (os.name == "nt" and phase == "failed"):
+        require_inactive(state, status)
         status = _cli(state, "start", "--version", generation)
     deadline = time.monotonic() + 90
     while time.monotonic() < deadline:
@@ -231,12 +269,14 @@ def data_state() -> Path:
 def stop(state: Path) -> dict:
     """请求正常停机，未收到已停止回执时拒绝继续。"""
     subprocess.run(
-        [PYTHON, "-I", "-B", "-m", "ghrah_toolchain", "distro", "stop", INSTANCE],
+        [PYTHON, "-I", "-B", "-X", "utf8", "-m", "ghrah_toolchain", "distro", "stop", INSTANCE],
         env=_environment(state),
         cwd=state,
         check=True,
         timeout=30,
         stdout=sys.stderr,
+        stderr=subprocess.PIPE if os.name == "nt" else None,
+        encoding="utf-8",
     )
     result = _cli(state, "status")
     if result["data"]["state"] != "stopped":
@@ -264,18 +304,22 @@ def main() -> None:
         with _install_lock(state):
             result = connect(state)
     elif args.action == "stop":
-        result = stop(state)
+        if os.name == "nt" and (result := _cli(state, "status"))["data"]["state"] == "failed":
+            require_inactive(state, result)
+        else:
+            result = stop(state)
     else:
         result = _cli(state, "status")
         if args.action == "check-stopped":
             check_media(state)
-            if result["data"]["state"] != "stopped":
-                raise ValueError("实例仍在运行，请先停机")
+            require_inactive(state, result)
     print(json.dumps(result, ensure_ascii=False))
 
 
 if __name__ == "__main__":
     try:
         main()
+    except subprocess.CalledProcessError as error:
+        sys.exit(error.stderr or str(error))
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         sys.exit(str(error))

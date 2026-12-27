@@ -55,11 +55,23 @@ Section
   File "stop-ghrah.cmd"
   WriteUninstaller "$PLUGINSDIR\app\Uninstall.exe"
   DetailPrint "正在校验并离线安装或升级 ghrah…"
-  nsExec::ExecToLog '"$PLUGINSDIR\app\runtime\python\cpython-3.15.2-windows-x86_64-none\python.exe" -I -B "$PLUGINSDIR\windows_install.py" "$INSTDIR"'
+  nsExec::Exec '"$PLUGINSDIR\app\runtime\python\cpython-3.15.2-windows-x86_64-none\python.exe" -I -B "$PLUGINSDIR\windows_install.py" "$INSTDIR"'
   Pop $0
   StrCmp $0 "0" installed
     SetErrorLevel 2
-    Abort "安装未完成。请确认窗口已关闭，选择原安装目录并查看安装详情。"
+    StrCpy $1 "安装程序未能返回错误详情（$0）。请检查临时目录和安装权限。"
+    ClearErrors
+    FileOpen $2 "$PLUGINSDIR\install-error.u16" r
+    IfErrors show_error
+    FileReadUTF16LE $2 $3
+    FileClose $2
+    StrCmp $3 "" show_error
+    StrCpy $1 $3
+    IfFileExists "$LOCALAPPDATA\ghrah-observer-desktop\state\install-error.txt" 0 show_error
+    StrCpy $1 "$1$\r$\n错误记录：$LOCALAPPDATA\ghrah-observer-desktop\state\install-error.txt"
+  show_error:
+    MessageBox MB_OK|MB_ICONSTOP "安装未完成。$1" /SD IDOK
+    Abort "安装未完成。$1"
   installed:
 !else
   WriteUninstaller "$INSTDIR\Uninstall.exe"
@@ -75,7 +87,7 @@ SectionEnd
 
 Section "Uninstall"
 !ifdef BUNDLED
-  nsExec::ExecToLog '${RUNNER} check-stopped'
+  nsExec::Exec '${RUNNER} check-stopped'
   Pop $0
   StrCmp $0 "0" stopped
     SetErrorLevel 2
