@@ -7,7 +7,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from unittest.mock import Mock, call
 
 import pytest
@@ -76,6 +76,25 @@ def _status(state="running", generation="current"):
             "addresses": {"observer": "http://127.0.0.1:4112"},
         },
     }
+
+
+@pytest.mark.parametrize("platform", ["nt", "posix"])
+def test_desktop_mapping_environment(tmp_path, monkeypatch, platform):
+    inherited = {
+        "SystemRoot": str(tmp_path / "Windows"),
+        "GHRAH_WINDOWS_MAPPING": "0" if platform == "nt" else "1",
+        "GHRAH_SHARED_MAPPING": "1",
+        "GHRAH_SHARED_MAPPING_LEGACY": "0",
+        "GHRAH_MAPPING_ADMISSION": "disabled",
+    }
+    monkeypatch.setattr(
+        runtime, "os", SimpleNamespace(name=platform, environ=inherited, pathsep=os.pathsep)
+    )
+    env = runtime._environment(tmp_path)
+    assert env.get("GHRAH_WINDOWS_MAPPING") == ("1" if platform == "nt" else None)
+    assert "GHRAH_SHARED_MAPPING" not in env
+    assert "GHRAH_SHARED_MAPPING_LEGACY" not in env
+    assert "GHRAH_MAPPING_ADMISSION" not in env
 
 
 def test_install_and_same_generation_reuse(tmp_path, monkeypatch):

@@ -46,6 +46,8 @@ def _environment(state: Path) -> dict[str, str]:
         system = Path(os.environ["SystemRoot"])
         env.update(
             PATH=os.pathsep.join(map(str, [ROOT / "bin", system / "System32", system])),
+            # 受管会话通过 Windows 映射窗口传递超过内联上限的模型输入和回复。
+            GHRAH_WINDOWS_MAPPING="1",
             UV_PYTHON_PREFERENCE="only-managed",
             USERPROFILE=str(home),
             PYTHONUTF8="1",
