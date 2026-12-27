@@ -16,7 +16,7 @@ ROOT = HERE.parents[2]
 BACKEND = "ghrah-observer-backend"
 SHELL = "ghrah-observer"
 TARGET = "linux-x86_64"
-KERNEL = "9628b9aea036ff04466b5d7e570f5010c34e4f027d7330e28f3691cc515af4d3"
+KERNEL = "482c59b6f54e170ac9f2bcc846c74bdbfe73524d7f3f3f5e35801ea1d7e52db7"
 RECIPES = {BACKEND: ROOT / BACKEND / "ghrah/recipe.toml", SHELL: ROOT / "ghrah/observer-web.toml"}
 
 

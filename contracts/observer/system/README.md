@@ -9,7 +9,7 @@
 
 ## 从干净检出离线构建
 
-在 Linux x86_64 使用 CPython 3.15.2、uv、mei 和 Bubblewrap。准备后端的[构建约束](../../../ghrah-observer-backend/uv-build-constraints.txt)对应的 uv 缓存，把已验收的 Kernel wheel 路径赋给 `KERNEL_WHEEL`，把[运行依赖锁](runtime-linux-x86_64.txt)对应的本地 wheel 目录赋给 `WHEELS`。构建 Web 壳时备好 Node 26、pnpm 12 和[独立锁](../../../ghrah-observer-web/pnpm-lock.yaml)对应的离线缓存。以下命令从源码仓根执行，输出目录必须尚未创建。
+在 Linux x86_64 使用 CPython 3.15.2、uv、mei 和 Bubblewrap。准备后端的[构建约束](../../../ghrah-observer-backend/uv-build-constraints.txt)对应的 uv 缓存，把 Kernel 修订 5 交付的 wheel 路径赋给 `KERNEL_WHEEL`，把[运行依赖锁](runtime-linux-x86_64.txt)对应的本地 wheel 目录赋给 `WHEELS`。构建 Web 壳时备好 Node 26、pnpm 12 和[独立锁](../../../ghrah-observer-web/pnpm-lock.yaml)对应的离线缓存。以下命令从源码仓根执行，输出目录必须尚未创建。
 
 ```sh
 python3.15 -I -B contracts/observer/system/deliver.py \
@@ -30,7 +30,7 @@ mei recipe build ghrah/observer-web.toml --out dist/web-build
 
 ## 用安装代联验
 
-[空桌面清单](minimal.toml)只组合四包。发行方将 Kernel 修订 4、服务管理器修订 6 和本仓两个系统包装入空根，按清单生成测试组合，再从本地软件源复装。也可选用包含这两个包的主版安装代。将 `GENERATION` 指向可信的临时安装代目录，保证本机测试端口空闲。先按[独立仓说明](../../../README.md)准备 Web 依赖和 Chromium。
+[空桌面清单](minimal.toml)只组合四包。发行方将 Kernel 修订 5、服务管理器修订 14 和本仓两个系统包装入空根，按清单生成测试组合，再从本地软件源复装。也可选用包含这两个包的主版安装代。将 `GENERATION` 指向可信的临时安装代目录，保证本机测试端口空闲。先按[独立仓说明](../../../README.md)准备 Web 依赖和 Chromium。
 
 ```sh
 node ghrah-observer-web/check-installed.mts "$GENERATION" dist/observer/receipt.json
