@@ -50,8 +50,14 @@ def test_joint_update_after_process_exit(tmp_path):
     document.write_bytes("旧稿\r\n".encode("utf-8-sig"))
     digest = hashlib.sha256(document.read_bytes()).hexdigest()
     preview = run("preview", *options)
-    assert preview["requires_stop"] and preview["rollback"] == "verify-data"
+    expected = inputs.get("rollback", "verify-data")
+    assert expected in {"verify-data", "manual-after-start"}
+    assert preview["requires_stop"] and preview["rollback"] == expected
     assert not (state / "desktop-update.json").exists()
+    if expected == "manual-after-start":
+        # 模拟已使用的旧实例。首装尚未启动时没有 last-good 指针。
+        subprocess.run([python, "-I", "-B", app / "runtime.py", "open"], env=env, check=True)
+        assert (root / "last-good").resolve(strict=True) == old
     # 候选服务和原生页面都已就绪。这时模拟外部启动器在确认之前被终止。
     interrupt = """
 import os,sys
@@ -88,6 +94,28 @@ update.main()
         assert result.returncode == 77
         assert (root / "current").resolve() != old
         assert run("status")["pending"]["operation"] == "interrupt"
+        if expected == "manual-after-start":
+            # 候选已启动，旧代可能无法再读数据。不得倒退指针或覆盖新数据。
+            marker = root / "data/升级后写入.txt"
+            marker.write_bytes(b"after-start")
+            with pytest.raises(subprocess.CalledProcessError) as stopped:
+                run("recover", "--saved", "--operation", "interrupt")
+            assert stopped.value.returncode == 1
+            journal = json.loads((root / ".local-update.json").read_bytes())
+            assert journal["state"] == "manual" and "validating" in journal["history"]
+            assert "无法证明旧代可读取" in journal["reason"]
+            assert run("status")["pending"]["operation"] == "interrupt"
+            assert (root / "current").resolve(strict=True).name == journal["candidate"][
+                "generation"
+            ]
+            assert (root / "last-good").resolve(strict=True) == old
+            snapshot = Path(journal["snapshot"])
+            assert (snapshot / "META.toml").is_file() and (snapshot / "data").is_dir()
+            assert marker.read_bytes() == b"after-start" and config.read_bytes() == original
+            assert hashlib.sha256(document.read_bytes()).hexdigest() == digest
+            status = subprocess.check_output([app / "ghrah-desktop", "--status"], env=env)
+            assert json.loads(status)["data"]["state"] == "stopped"
+            return
         recovery = run("recover", "--saved", "--operation", "interrupt")
         assert recovery["receipt"]["state"] == "restored"
         assert run("status")["active"] == preview["before"]
@@ -100,6 +128,10 @@ update.main()
         assert hashlib.sha256(document.read_bytes()).hexdigest() == digest
     finally:
         pending = run("status")["pending"]
-        if pending:
+        if pending and expected == "verify-data":
             run("recover", "--saved", "--operation", pending["operation"])
-        run("stop")
+        if not run("status")["pending"]:
+            run("stop")
+        else:
+            # 暂停的人工恢复现场不允许再次切换，只清理本次临时实例的进程。
+            subprocess.run([app / "ghrah-desktop", "--stop"], env=env, check=True)

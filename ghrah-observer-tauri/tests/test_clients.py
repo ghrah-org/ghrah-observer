@@ -180,8 +180,16 @@ def test_windows_and_linux_share_distribution():
     ):
         for path, digest in record["files"].items():
             assert hashlib.sha256((base / path).read_bytes()).hexdigest() == digest
-    for name in ("packages.toml", "distribution-inputs.json", "runtime-requirements.txt"):
+    for name in ("packages.toml", "distribution-inputs.json"):
         assert (linux / name).read_bytes() == (release / name).read_bytes()
+    # 旧整包共用运行锁。按原生平台分别求解时，Windows 额外需要 pywin32。
+    pins = "runtime-requirements.txt"
+    common = (linux / pins).read_bytes()
+    native = (release / pins).read_bytes()
+    if native != common:
+        extra = b"pywin32==312\n"
+        assert native.count(extra) == 1 and native.replace(extra, b"") == common
+        assert (runtime / "wheels/pywin32-312-cp315-cp315-win_amd64.whl").is_file()
     raw = (release / "runtime-plan.json").read_bytes()
     assert hashlib.sha256(raw).hexdigest() == host["distribution"]["plan_sha256"]
     plan = json.loads(raw)
