@@ -92,6 +92,8 @@ def _runtime(source: Path, out: Path) -> dict:
         # 安装代的解释器可能在标准库旁写入缓存。仅移除与随包源码同名的字节码。
         caches = set()
         for module in sorted((root / "python").rglob("*.py")):
+            if (module.parent / "__pycache__" / f"{module.stem}.cpython-315.pyc").is_file():
+                continue  # 随包字节码由下方的文件树清单删除。
             parent = module.parent.relative_to(out).as_posix().replace("/", "\\")
             cache = parent + "\\__pycache__"
             print(f'Delete "$INSTDIR\\{cache}\\{module.stem}.cpython-315.pyc"', file=script)

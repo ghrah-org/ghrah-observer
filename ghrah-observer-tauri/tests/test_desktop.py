@@ -318,7 +318,8 @@ def test_windows_payload_rejects_unsafe_names_or_changed_data(tmp_path, name):
     assert not (tmp_path / "runtime/escape").exists()
 
 
-def test_windows_directory_accepts_only_matching_cache_files(tmp_path):
+@pytest.mark.parametrize("declared", [False, True])
+def test_windows_directory_accepts_only_matching_cache_files(tmp_path, declared):
     import hashlib
 
     deploy = _load(APP / "packaging/windows_install.py")
@@ -332,9 +333,16 @@ def test_windows_directory_accepts_only_matching_cache_files(tmp_path):
     lib.mkdir(parents=True)
     (lib / "sample.py").write_bytes(b"source")
     manifest = tmp_path / "runtime/runtime.json"
-    manifest.write_text(
-        json.dumps({"files": {"python/Lib/sample.py": hashlib.sha256(b"source").hexdigest()}})
-    )
+    members = {"python/Lib/sample.py": hashlib.sha256(b"source").hexdigest()}
+    cache = lib / "__pycache__"
+    cache.mkdir()
+    compiled = cache / "sample.cpython-315.pyc"
+    compiled.write_bytes(b"compiled")
+    if declared:
+        members[compiled.relative_to(tmp_path / "runtime").as_posix()] = hashlib.sha256(
+            compiled.read_bytes()
+        ).hexdigest()
+    manifest.write_text(json.dumps({"files": members}))
     files["runtime/runtime.json"] = hashlib.sha256(manifest.read_bytes()).hexdigest()
     host = {
         "host": "ghrah-observer-tauri",
@@ -344,10 +352,15 @@ def test_windows_directory_accepts_only_matching_cache_files(tmp_path):
         "files": files,
     }
     (tmp_path / "host.json").write_text(json.dumps(host))
-    cache = lib / "__pycache__"
-    cache.mkdir()
-    (cache / "sample.cpython-315.pyc").touch()
     deploy._verify(tmp_path)
+    if declared:
+        compiled.write_bytes(b"changed")
+        with pytest.raises(ValueError, match="改写"):
+            deploy._verify(tmp_path)
+        compiled.unlink()
+        with pytest.raises(ValueError, match="缺少"):
+            deploy._verify(tmp_path)
+        compiled.write_bytes(b"compiled")
     (cache / "unknown.cpython-315.pyc").touch()
     with pytest.raises(ValueError, match="额外文件"):
         deploy._verify(tmp_path)

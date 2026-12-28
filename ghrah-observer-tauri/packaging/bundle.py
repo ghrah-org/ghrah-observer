@@ -93,7 +93,10 @@ def _bootstrap(root: Path, tools: Path, uv: Path) -> None:
         wheels.append(wheel)
     target = root / "python" / prefix.name
     shutil.copytree(
-        prefix, target, symlinks=True, ignore=shutil.ignore_patterns("__pycache__", "site-packages")
+        prefix,
+        target,
+        symlinks=True,
+        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "site-packages"),
     )
     site = (
         target
@@ -127,6 +130,12 @@ def _bootstrap(root: Path, tools: Path, uv: Path) -> None:
     for path in site.glob("*.dist-info/direct_url.json"):
         path.unlink()
     subprocess.run([uv, "pip", "check", "--offline", "--no-config", "--python", python], check=True)
+    # 系统包可能重置时间戳。按源码校验缓存，去除构建机路径后再纳入文件清单。
+    mode = "--invalidation-mode=checked-hash"
+    subprocess.run(
+        [python, "-IBS", "-m", "compileall", "-qf", mode, "-s", root, "-e", target, target],
+        check=True,
+    )
     subprocess.run(
         [
             python,

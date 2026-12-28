@@ -76,6 +76,8 @@ def _identity(files: dict, group: str) -> str:
 
 
 def _base(root: Path, system: str, source: Path, tools: Path) -> dict:
+    if platform.python_version() != CONTRACT["python"]:
+        raise ValueError("基础环境须使用契约指定的 Python 版本预编译")
     windows = system == WINDOWS
     for name in ("python", "bin", "wheels"):
         shutil.copytree(
@@ -129,6 +131,13 @@ def _base(root: Path, system: str, source: Path, tools: Path) -> dict:
         for metadata in site.glob(f"{name}-*.dist-info"):
             for generated in ("direct_url.json", "uv_cache.json"):
                 (metadata / generated).unlink(missing_ok=True)
+    # 允许在 Linux 导出 Windows 槽位，使用同版构建解释器，不执行目标平台程序。
+    lib = site.parent
+    mode = "--invalidation-mode=checked-hash"
+    subprocess.run(
+        [sys.executable, "-IBS", "-m", "compileall", "-qf", mode, "-s", root, "-e", lib, lib],
+        check=True,
+    )
     shutil.copy2(HERE / "runtime.py", root / "runtime.py")
     return versions
 

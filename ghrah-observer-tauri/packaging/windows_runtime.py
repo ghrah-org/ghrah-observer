@@ -106,6 +106,13 @@ def _bootstrap(args: argparse.Namespace, root: Path) -> None:
     shutil.rmtree(site / "Scripts", ignore_errors=True)
     shutil.rmtree(site / "bin", ignore_errors=True)
     subprocess.run([uv, "pip", "check", "--offline", "--no-config", "--python", python], check=True)
+    # 归档和安装器会改变文件时间，须在生成 runtime.json 前按源码哈希预编译。
+    lib = python.parent / "Lib"
+    mode = "--invalidation-mode=checked-hash"
+    subprocess.run(
+        [python, "-IBS", "-m", "compileall", "-qf", mode, "-s", root, "-e", lib, lib],
+        check=True,
+    )
     subprocess.run(
         [
             python,

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """独立宿主制品、停机与跨进程恢复的回归测试。"""
 
+import importlib.util
 import json
 import subprocess
 import sys
@@ -104,6 +105,44 @@ def test_only_known_interpreter_caches_are_quarantined(tmp_path):
     (cache.parent / "unknown.cpython-315.pyc").touch()
     with pytest.raises(ValueError, match="清单"):
         payload.verify(tmp_path, "base", pin, installed=True)
+
+
+@pytest.mark.parametrize("system", [payload.LINUX, payload.WINDOWS])
+def test_base_recompiles_replaced_tools_before_inventory(tmp_path, system, monkeypatch):
+    source = tmp_path / "source"
+    prefix = (
+        "windows-x86_64-none/Lib"
+        if system == payload.WINDOWS
+        else "linux-x86_64-gnu/lib/python3.15"
+    )
+    lib = Path("python/cpython-3.15.2-" + prefix)
+    site = source / lib / "site-packages"
+    site.mkdir(parents=True)
+    (source / lib / "sample.py").write_bytes(b"stdlib = 1")
+    (source / "bin").mkdir()
+    (source / "bin" / ("uv.exe" if system == payload.WINDOWS else "uv")).touch()
+    tools = source / "wheels"
+    tools.mkdir()
+    for name in ("mei", "ghrah_toolchain"):
+        (tools / f"{name}-1-py3-none-any.whl").touch()
+    run = subprocess.run
+
+    def install_or_compile(cmd, **kwargs):
+        if cmd[0] == "uv":
+            target = cmd[cmd.index("--target") + 1]
+            (target / "tool.py").write_bytes(b"tool = 2")
+            return
+        return run(cmd, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", install_or_compile)
+    out = tmp_path / "out"
+    payload.export(out, system, "base", source, tools)
+    files = json.loads((out / "part.json").read_bytes())["files"]
+    root = out / "payload"
+    for source_file in (root / lib / "sample.py", root / lib / "site-packages/tool.py"):
+        cache = Path(importlib.util.cache_from_source(str(source_file)))
+        assert files[cache.relative_to(root).as_posix()] == payload.sha(cache)
+        assert cache.read_bytes()[8:16] == importlib.util.source_hash(source_file.read_bytes())
 
 
 @pytest.mark.parametrize(

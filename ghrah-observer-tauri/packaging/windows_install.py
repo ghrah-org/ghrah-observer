@@ -58,7 +58,12 @@ def _verify(app: Path) -> None:
         if file.is_dir():
             continue
         name = file.relative_to(app).as_posix()
-        if file.parent.name == "__pycache__" and file.name.endswith(".cpython-315.pyc"):
+        # 仅兼容旧安装在源码旁自行产生的缓存。随包交付的字节码必须逐项验摘要。
+        if (
+            name not in files
+            and file.parent.name == "__pycache__"
+            and file.name.endswith(".cpython-315.pyc")
+        ):
             source = file.parent.parent / (file.name.removesuffix(".cpython-315.pyc") + ".py")
             if source.relative_to(app).as_posix() in files:
                 continue
