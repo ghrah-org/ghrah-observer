@@ -322,6 +322,7 @@ fn main() -> tauri::Result<()> {
             editor::pick_directory,
             chrome::desktop_window,
             preferences::desktop_preferences,
+            preferences::desktop_widgets,
             wallpaper::desktop_wallpaper,
             editor::editor_open,
             editor::editor_save,
@@ -352,6 +353,7 @@ fn main() -> tauri::Result<()> {
                 .initialization_script(chrome::initialization())
                 .initialization_script("window.__GHRAH_DESKTOP_PREFS__ = 1;")
                 .initialization_script("window.__GHRAH_WIDGETS__ = 1;")
+                .initialization_script("window.__GHRAH_FOCUS_NOTE__ = 1;")
                 .initialization_script("window.__GHRAH_WALLPAPER__ = 1;")
                 .disable_drag_drop_handler()
                 .initialization_script("window.__GHRAH_EDITOR__ = true; window.__GHRAH_DIRECTORY_PICKER__ = 1;")

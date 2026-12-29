@@ -61,7 +61,35 @@ fn valid(key: &str, value: &Value) -> bool {
     }
 }
 
-fn read(path: &Path) -> Result<Fields, &'static str> {
+type Validate = fn(&str, &Value) -> bool;
+
+fn valid_widget(key: &str, value: &Value) -> bool {
+    match key {
+        "focusVisible" | "noteVisible" => value.is_boolean(),
+        "focusLayout" | "noteLayout" => {
+            let Some(mut layout) = value.as_object().cloned() else {
+                return false;
+            };
+            layout.remove("auto").is_none_or(|v| v.is_boolean())
+                && valid("calendarLayout", &Value::Object(layout))
+        }
+        "noteText" => value
+            .as_str()
+            .is_some_and(|s| s.encode_utf16().count() <= 4000),
+        "focusTimer" => value.as_object().is_some_and(|timer| {
+            let until = timer.get("until").and_then(Value::as_u64);
+            let remaining = timer.get("remaining").and_then(Value::as_u64);
+            timer.len() == 2
+                && matches!(
+                    (until, remaining),
+                    (Some(0), Some(0..=1_500_000)) | (Some(1..=8_640_000_000_000_000), Some(0))
+                )
+        }),
+        _ => false,
+    }
+}
+
+fn read(path: &Path, valid: Validate) -> Result<Fields, &'static str> {
     match path.symlink_metadata() {
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Fields::new()),
         Ok(info) if info.is_file() && info.len() <= LIMIT => {}
@@ -74,9 +102,18 @@ fn read(path: &Path) -> Result<Fields, &'static str> {
 }
 
 fn access(dir: &Path, instance: &Instance, patch: Option<Fields>) -> Result<Fields, &'static str> {
+    with_fields(dir, instance, patch, valid)
+}
+
+fn with_fields(
+    dir: &Path,
+    instance: &Instance,
+    patch: Option<Fields>,
+    valid: Validate,
+) -> Result<Fields, &'static str> {
     let path = dir.join(format!("{}.json", instance.0));
     let Some(changes) = patch else {
-        return read(&path);
+        return read(&path, valid);
     };
     if !changes.iter().all(|(k, v)| valid(k, v)) {
         return Err("invalid");
@@ -90,7 +127,7 @@ fn access(dir: &Path, instance: &Instance, patch: Option<Fields>) -> Result<Fiel
         .open(path.with_extension("lock"))
         .map_err(|_| "write")?;
     lock.try_lock().map_err(|_| "busy")?;
-    let mut prefs = read(&path)?;
+    let mut prefs = read(&path, valid)?;
     prefs.extend(changes);
     let bytes = serde_json::to_vec(&prefs).map_err(|_| "invalid")?;
     if bytes.len() > LIMIT as usize {
@@ -113,6 +150,30 @@ pub fn desktop_preferences(
     editor::access(&window, &state)?;
     let dir = window.path().app_data_dir().map_err(|_| "storage")?;
     access(&dir.join("desktop-prefs-v1"), &instance, patch)
+}
+
+// 单独存放正文和计时状态。旧版宿主重写显示偏好时不会移除它不认识的数据。
+#[tauri::command]
+pub async fn desktop_widgets(
+    window: WebviewWindow,
+    state: tauri::State<'_, Arc<Mutex<State>>>,
+    instance: tauri::State<'_, Instance>,
+    patch: Option<Fields>,
+) -> Result<Fields, &'static str> {
+    editor::access(&window, &state)?;
+    let dir = window
+        .path()
+        .app_data_dir()
+        .map_err(|_| "storage")?
+        .join("desktop-widgets-v1");
+    let key = Instance(instance.0.clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        let writing = patch.is_some();
+        let fields = with_fields(&dir, &key, patch, valid_widget)?;
+        Ok(if writing { Fields::new() } else { fields })
+    })
+    .await
+    .map_err(|_| "storage")?
 }
 
 #[cfg(test)]
@@ -170,6 +231,38 @@ mod tests {
         assert_eq!(saved["calendarLayout"], layout);
         assert_eq!(saved["calendarVisible"], false);
         assert!(access(dir, &instance("b"), None).unwrap().is_empty());
+    }
+
+    #[test]
+    fn widget_layout_does_not_replace_text_or_timer() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let a = instance("a");
+        let timer = json!({"until":1800000000000_u64, "remaining":0});
+        let save = |fields| with_fields(dir, &a, patch(fields), valid_widget);
+        save(json!({"noteText":"第一行\n第二行", "focusTimer": timer})).unwrap();
+        let saved = save(json!({"noteVisible":false, "focusLayout":{"x":1,"y":0,"width":240,"height":112,"auto":true}})).unwrap();
+        assert_eq!(saved["noteText"], "第一行\n第二行");
+        assert_eq!(saved["focusTimer"], timer);
+        for bad in [
+            json!({"noteText":"🌻".repeat(2001)}),
+            json!({"focusTimer":{"remaining":1500001,"until":0}}),
+            json!({"focusTimer":{"remaining":1,"until":9}}),
+            json!({"noteLayout":{"path":"x"}}),
+            json!({"compact":true}),
+        ] {
+            assert!(save(bad).is_err());
+        }
+        assert_eq!(
+            with_fields(dir, &instance("a"), None, valid_widget).unwrap(),
+            saved
+        );
+        assert!(
+            with_fields(dir, &instance("b"), None, valid_widget)
+                .unwrap()
+                .is_empty()
+        );
+        assert!(save(json!({"noteText":""})).unwrap()["noteText"] == "");
     }
 
     #[test]

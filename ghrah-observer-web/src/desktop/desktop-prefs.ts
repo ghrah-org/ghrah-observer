@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { readTools, type ToolState } from "./widget-state.ts";
 import { calendarDefault, calendarMin, readLayout, type WidgetLayout } from "./widget-geometry.ts";
 
 export const scenes = ["dawn", "sunset", "night"] as const;
@@ -43,8 +44,10 @@ interface Environment {
   readonly localStorage: Pick<Storage, "getItem" | "setItem">;
   __GHRAH_EDITOR__?: boolean;
   __GHRAH_WIDGETS__?: number;
+  __GHRAH_FOCUS_NOTE__?: number;
+  readonly top?: unknown;
   __GHRAH_DESKTOP_PREFS__?: number;
-  __TAURI_INTERNALS__?: { invoke(command: string, args: { patch: Patch | null }): Promise<unknown> };
+  __TAURI_INTERNALS__?: { invoke(command: string, args: { patch: Patch | Partial<ToolState> | null }): Promise<unknown> };
 }
 
 function webStorage(env: Environment, key: string) {
@@ -56,16 +59,16 @@ function webStorage(env: Environment, key: string) {
   return {
     read,
     // 按改动字段合并，避免一个标签页改背景时覆盖另一个标签页的 Dock 配置。
-    write(patch: Patch) {
+    write(patch: Patch | Partial<ToolState>) {
       env.localStorage.setItem(key, JSON.stringify({ ...read(), ...patch }));
     },
   };
 }
 
-function nativeStorage(env: Environment) {
+function nativeStorage(env: Environment, command = "desktop_preferences") {
   // 由宿主选择实例，网页不能指定实例、文件名或路径。
   let timedOut = false;
-  async function invoke(patch: Patch | null) {
+  async function invoke(patch: Patch | Partial<ToolState> | null) {
     const bridge = env.__TAURI_INTERNALS__;
     if (!bridge || env.__GHRAH_DESKTOP_PREFS__ !== 1) throw Error("unsupported");
     // 存储桥接无响应时仍要能进入桌面。超时后停止提交，避免迟到写入打乱顺序。
@@ -73,14 +76,14 @@ function nativeStorage(env: Environment) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       return await Promise.race([
-        bridge.invoke("desktop_preferences", { patch }),
+        bridge.invoke(command, { patch }),
         new Promise<never>((_, reject) => {
           timer = setTimeout(() => { timedOut = true; reject(Error("timeout")); }, 2000);
         }),
       ]);
     } finally { clearTimeout(timer); }
   }
-  return { read: () => invoke(null), write: (patch: Patch) => invoke(patch) };
+  return { read: () => invoke(null), write: (patch: Patch | Partial<ToolState>) => invoke(patch) };
 }
 
 function legacyDock(env: Environment, saved: Record<string, unknown>): Patch {
@@ -95,8 +98,49 @@ function legacyDock(env: Environment, saved: Record<string, unknown>): Patch {
   return patch;
 }
 
+async function openTools(env: Environment, native: boolean) {
+  // 不在嵌入页读取私人便签。旧宿主不能用端口代替本机实例标识。
+  const temporary = !!(env.top && env.top !== env) || native && env.__GHRAH_FOCUS_NOTE__ !== 1;
+  const storage = native ? nativeStorage(env, "desktop_widgets") : webStorage(env, buildStorageKey() + ":widgets");
+  let raw: Record<string, unknown> = {};
+  let failed = false;
+  if (!temporary) {
+    try { raw = record(await storage.read()); }
+    catch { failed = true; }
+  }
+
+  // 合并等待中的输入，只写发生变化的字段。失败时保留草稿，后续改动可重试。
+  let pending: Partial<ToolState> = {};
+  let writing: Promise<boolean> | undefined;
+  async function flush() {
+    while (Object.keys(pending).length) {
+      const patch = pending;
+      pending = {};
+      try { await storage.write(patch); }
+      catch {
+        const changed = Object.keys(pending).length > 0;
+        pending = { ...patch, ...pending };
+        if (!changed) {
+          writing = undefined;
+          return false;
+        }
+      }
+    }
+    writing = undefined;
+    return true;
+  }
+  function save(change: Partial<ToolState>): Promise<boolean> {
+    if (temporary) return Promise.resolve(false);
+    Object.assign(pending, change);
+    writing ??= Promise.resolve().then(flush);
+    return writing;
+  }
+  return { initial: readTools(raw), temporary, failed, save };
+}
+
 export async function openPreferences(env: Environment) {
   const native = !!(env.__GHRAH_DESKTOP_PREFS__ || env.__GHRAH_EDITOR__);
+  const tools = openTools(env, native);
   const legacy = native && env.__GHRAH_DESKTOP_PREFS__ !== 1;
   const temporaryWidgets = native && (legacy || env.__GHRAH_WIDGETS__ !== 1);
   const storage = native ? nativeStorage(env) : webStorage(env, buildStorageKey());
@@ -135,7 +179,7 @@ export async function openPreferences(env: Environment) {
     return queue.then(() => !failed);
   }
   if (!legacy && !failed && Object.keys(migration).length) await save(migration);
-  return { initial, failed, legacy, native, save, temporaryWidgets, previousScene: saved.scene == null ? undefined : initial.scene };
+  return { initial, tools: await tools, failed, legacy, native, save, temporaryWidgets, previousScene: saved.scene == null ? undefined : initial.scene };
 }
 
 export type PreferenceStore = Awaited<ReturnType<typeof openPreferences>>;
