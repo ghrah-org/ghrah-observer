@@ -15,3 +15,9 @@ host.files.open();
 host.files?.save("/private.txt", "正文", false);
 // @ts-expect-error 不能给其他标签指定标题。
 host.setTabLabel?.("另一个标签", "名称");
+// @ts-expect-error 桌面桥接不会出现在所有宿主中。
+host.desktop.openAssistant();
+// @ts-expect-error 会话为可选能力。
+host.session.lookupUser("示例");
+// @ts-expect-error 应用不能修改当前账号。
+if (host.session) host.session.user = null;

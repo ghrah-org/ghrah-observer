@@ -25,10 +25,77 @@ export interface ObserverRequestOptions {
   readonly signal?: AbortSignal;
 }
 
+export interface ObserverUser {
+  readonly user_id: string;
+  readonly username: string;
+  readonly display_name: string;
+  readonly is_admin: boolean;
+  readonly preferences: Readonly<Record<string, ObserverJson>>;
+}
+
+export interface ObserverUserSummary {
+  readonly user_id: string;
+  readonly username: string;
+  readonly display_name: string;
+}
+
+/** 桌面外壳向业务应用提供的只读会话上下文（认证与账号管理由桌面层独占）。 */
+export interface ObserverSession {
+  readonly enabled: boolean;
+  readonly user: ObserverUser | null;
+  subscribe(listener: (user: ObserverUser | null) => void): () => void;
+  lookupUser(username: string): Promise<ObserverUserSummary | null>;
+}
+
 /** 当前内容主动提供的本地接收端，只能追加用户选中的文本。 */
 export interface ObserverOffer {
   readonly title: string;
   appendQuote(text: string): boolean;
+}
+
+/** 应用声明的动作与风险提示。注册动作不等于用户授权执行。 */
+export interface ObserverDesktopActionSpec {
+  readonly name: string;
+  readonly title: string;
+  readonly description: string;
+  readonly risk: "read" | "write" | "destructive";
+  readonly parameters?: Readonly<Record<string, string>>;
+}
+
+/** 应用执行后的回执，可附带撤销回调。 */
+export interface ObserverDesktopActionResult {
+  readonly ok: boolean;
+  readonly summary: string;
+  readonly data?: ObserverJson;
+  readonly undo?: () => Promise<void> | void;
+}
+
+/** 由所在挂载注册的应用动作。宿主按实际来源校验身份、权限和目标。 */
+export interface ObserverDesktopAppControl {
+  readonly appId: string;
+  readonly title: string;
+  getState(): Readonly<Record<string, ObserverJson>>;
+  readonly actions: readonly ObserverDesktopActionSpec[];
+  invoke(
+    action: string,
+    args: Readonly<Record<string, ObserverJson>>,
+  ): Promise<ObserverDesktopActionResult> | ObserverDesktopActionResult;
+}
+
+/** 用户主动转交的草稿素材。来源字段仅供展示。 */
+export interface ObserverDesktopContextItem {
+  readonly sourceApp: string;
+  readonly sourceTitle: string;
+  readonly label: string;
+  readonly text: string;
+  readonly data?: ObserverJson;
+}
+
+/** 只在桌面提供方就绪时交给获准的根应用。传递素材不触发发送。 */
+export interface ObserverDesktopBridge {
+  registerApp(control: ObserverDesktopAppControl): () => void;
+  sendContext(item: ObserverDesktopContextItem): void;
+  openAssistant(): void;
 }
 
 /** 只允许将原对象交回本次挂载。宿主内部保管原生令牌或浏览器句柄。 */
@@ -51,6 +118,9 @@ export interface ObserverTextFiles {
 }
 
 export interface ObserverHost {
+  /** 仅在宿主具备对应提供方时出现，旧版或普通页面可以省略。 */
+  readonly desktop?: ObserverDesktopBridge;
+  readonly session?: ObserverSession;
   /** 仅当前根挂载获得。缺省表示没有相应许可。 */
   readonly files?: ObserverTextFiles;
   /** 在本机桌面选择目录，取消返回 undefined。路径本身不授予文件访问权限。 */

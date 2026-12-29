@@ -5,7 +5,7 @@
 | 包 | 版本和修订 | 直接依赖 | 安装内容 |
 | --- | --- | --- | --- |
 | [ghrah-observer-backend](../../../ghrah-observer-backend/ghrah/recipe.toml) | 0.1.0-alpha.0 / 10 | ghrah-kernel 0.1.0-alpha.0，最低修订 4 | wheel 0.1.0a0、[服务声明](../../../ghrah-observer-backend/observer.toml) |
-| [ghrah-observer](../../../ghrah/observer-web.toml) | 0.3.0-alpha.0 / 9 | ghrah-observer-backend 0.1.0-alpha.0，最低修订 8 | `shell` 导出四个文件，`style` 导出 theme.css 和 tokens.json |
+| [ghrah-observer](../../../ghrah/observer-web.toml) | 0.3.0-alpha.0 / 10 | ghrah-observer-backend 0.1.0-alpha.0，最低修订 8 | `shell` 导出四个文件，`style` 导出 theme.css 和 tokens.json |
 
 后端修订 10 和壳修订 7 支持[本机目录选择](../README.md#选择本机目录)。升级壳后再启用对应的组合配置。
 
