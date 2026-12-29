@@ -75,7 +75,7 @@ test("按住拖动即贴边，Esc 撤回预览与位置，不抢占窄屏", asyn
   expect(await win.boundingBox()).toEqual(before);
   await page.setViewportSize({ width: 540, height: 750 });
   await expect(win.locator(".obs-grip")).toBeHidden();
-  expect((await win.boundingBox())!.width).toBe(540);
+  await expect.poll(async () => (await win.boundingBox())?.width).toBe(540);
 });
 
 test("松手事件被拦截或捕获提前丢失时，保留最后的移动与缩放结果", async ({ page, desktop }) => {
