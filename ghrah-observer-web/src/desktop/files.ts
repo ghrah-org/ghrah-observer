@@ -5,10 +5,25 @@ type Pickers = Window & {
   showOpenFilePicker?: () => Promise<FileSystemFileHandle[]>;
   showSaveFilePicker?: (options: { suggestedName: string }) => Promise<FileSystemFileHandle>;
   __GHRAH_EDITOR__?: boolean;
+  __GHRAH_DIRECTORY_PICKER__?: number;
   __TAURI_INTERNALS__?: {
     invoke<T>(command: string, args?: Record<string, unknown>): Promise<T>;
   };
 };
+
+/** 浏览器目录句柄没有可交给本机服务的绝对路径。只接受同机宿主的专用命令。 */
+export function directoryPicker(win: Pickers) {
+  const native = win.__TAURI_INTERNALS__;
+  if (win.__GHRAH_DIRECTORY_PICKER__ !== 1 || typeof native?.invoke !== "function") return;
+  return async () => {
+    const path = await native.invoke<unknown>("pick_directory");
+    if (path === null) return undefined;
+    if (typeof path !== "string" || !/^(?:\/|[A-Za-z]:[\\/]|\\\\)/.test(path) || path.includes("\0")) {
+      throw new Error("宿主没有返回有效的目录路径");
+    }
+    return path;
+  };
+}
 
 interface NativeFile { token: string; name: string }
 

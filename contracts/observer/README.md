@@ -5,7 +5,7 @@
 | 制品 | 使用入口 | 最低接口与依赖 |
 | --- | --- | --- |
 | `ghrah-observer-client==0.1.0` | `from ghrah_observer_client import publish_ui` | `ghrah.observer.registry/v1` 受管登记，Python 3.15，`ghrah-kernel==0.1.0a0` |
-| `@ghrah/observer-web@0.2.0` | `import type { ObserverHost } from "@ghrah/observer-web/host"` | `ObserverHostVersion = 1`，TypeScript 严格模式和 DOM 类型，样本锁定 TypeScript 5.9.3 |
+| `@ghrah/observer-web@0.3.0` | `import type { ObserverHost } from "@ghrah/observer-web/host"` | `ObserverHostVersion = 1`，TypeScript 严格模式和 DOM 类型，样本锁定 TypeScript 5.9.3 |
 
 ## 构建和验收
 
@@ -65,11 +65,18 @@ optional = ["quote"]
 | `tabs` | `desktop_tabs` | 根视图用 `host.setTabLabel?.(name)` 更新自己的标签。默认单内容窗口 |
 | `offer` | `desktop_lenders` | 当前内容的接收端用 `host.offer` 登记，卸载或更换目标时调用返回的撤回函数 |
 | `quote` | `desktop_borrow_hosts` | 用户借入内容后，根视图用 `host.quote?.(selectedText)` 只提交当前选区 |
+| `directoryPicker` | `desktop_directory_pickers` | 同机 Tauri 根视图可用 `await host.pickDirectory?.()` 选择已有目录，取消返回 `undefined`，路径本身不授予读写权限 |
 | `textFiles` | `desktop_files` | 根视图用 `host.files` 打开、保存或释放用户授权的文档 |
 
 新应用的借出与接纳均要求已获得 `tabs`。两端必须属于不同的实例。非当前标签或断线时无法写入草稿。归还、撤回或接收端替换后旧回调失效。标签授权不会自动带来文件权限。文件接口、标签命名和引用方法不向子插槽传递。允许借出的内容子树可由实际输入框登记接收端。
 
 当前宿主接口版本为 1。超过该版本或缺少必需能力时，入口及其子树不进入桌面。可选能力不满足时只省去该能力。只有实际登记的发布身份才能启动，目录出现时不预加载脚本。撤回后窗口与本次挂载的授权一并失效，重新发布需重新启动。桌面专用入口不会出现在普通页。类型包只导出 `./host` 的声明，使用 Vue 的构件从 `/shell/vue.js` 共享运行时。
+
+## 选择本机目录
+
+Observer 后端修订 10 和桌面壳修订 7 配套后，可在 `[settings.observer]` 加入 `desktop_directory_pickers = ["subject"]`。兼容普通页的根构件只需这项许可。已有桌面专用声明的应用还要在 `optional` 中加入 `directoryPicker`。请先更新桌面壳再开启许可，旧壳会拒绝未知快照字段。
+
+只有本机 Tauri 宿主 0.3.0-alpha.3 起的受信桌面页面提供此方法。应用在用户点击时调用，返回绝对路径后仍须由业务服务核对目录并征得用户授权。宿主失效或选择失败时可捕获异常并提示手动输入。普通 Web、浏览器中的桌面和旧宿主保留路径输入。浏览器的目录句柄无法定位服务所在机器的目录。壳内应用共享脚本环境，能力分配用于接口协商，不能将不受信的脚本装入桌面。
 
 ## 文件能力与降级
 

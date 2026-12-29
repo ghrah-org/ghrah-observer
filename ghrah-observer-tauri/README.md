@@ -25,7 +25,7 @@ python3.15 -I -B scripts/export_desktop.py update --target tauri --platform "$pl
 | 对象 | 当前接口与限制 |
 | --- | --- |
 | 系统组合和 Web 资源 | 由工具链重放 ghrah 组合包。Observer 在已核实的回环地址提供 `/desktop`，编辑器按登记结果加载。运行计划和索引来自发行方 |
-| 原生宿主 | `--host-info` 输出版本与接口。宿主版本从 0.3.0-alpha.2 起支持 `--managed`。Windows x64 需要 WebView2，Linux x86_64 使用 WebKitGTK 4.1。由系统提供匹配的 JavaScriptCore、辅助程序和传递依赖。 |
+| 原生宿主 | `--host-info` 输出版本与接口。宿主版本从 0.3.0-alpha.2 起支持 `--managed`，从 0.3.0-alpha.3 起支持[本机目录选择](../contracts/observer/README.md#选择本机目录)。Windows x64 需要 WebView2，Linux x86_64 使用 WebKitGTK 4.1。由系统提供匹配的 JavaScriptCore、辅助程序和传递依赖。 |
 | 文件能力 1 | 通过 `window.__GHRAH_EDITOR__` 和 `editor_open`、`editor_save`、`editor_release` 提供。窗口仅向当前授权页签发文档令牌，导航后失效。接口样本见 [Observer 测试](../ghrah-observer-web/tests/files.test.ts) |
 | 基础环境 | 当前固定 CPython 3.15.2。原生解释器、uv、工具组和离线 wheel 池分别计算摘要，作为一个环境并排安装。候选版本为 ghrah-toolchain 0.3.0a7 和 mei 0.1.0a4，支持本地包更新 |
 | 原有安装代 | 保留 Windows 虚拟环境引用的 `pyvenv.cfg` 路径和 Linux 解释器链接目标。新安装代用选中的基础环境创建。需保留原整包和引用中的槽位 |

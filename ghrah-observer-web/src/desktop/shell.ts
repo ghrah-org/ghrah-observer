@@ -6,7 +6,7 @@ import { useEntries, type Entry } from "./entries.ts";
 import { application } from "./frame.ts";
 import { language, t } from "./locale.ts";
 import { usePreferences } from "./preferences.ts";
-import { textFiles } from "./files.ts";
+import { directoryPicker, textFiles } from "./files.ts";
 import type { MountHost } from "../view-host.ts";
 import { useLoans } from "./loans.ts";
 import type { ObserverOffer } from "../host-contract.ts";
@@ -48,6 +48,9 @@ function useContent(session: Session, loans: ReturnType<typeof useLoans>, select
       const containingWindow = () => session.snapshot.value?.windows.find(win =>
         win.tabs.some(tab => tab.id === props.contentId));
       const grant = session.snapshot.value!.applications.get(props.entry)!;
+      const pick = grant.directoryPicker && directoryPicker(window);
+      const mayPick = () => session.writable.value &&
+        session.snapshot.value?.applications.get(props.entry)?.directoryPicker;
       const host = Object.freeze<MountHost>({
         ...base, contentId: props.contentId,
         get borrowed() {
@@ -56,6 +59,11 @@ function useContent(session: Session, loans: ReturnType<typeof useLoans>, select
         setTabLabel: grant.tabs ? name => {
           if (name) labels.set(props.contentId, name);
           else labels.delete(props.contentId);
+        } : undefined,
+        pickDirectory: pick ? async () => {
+          if (!mayPick()) throw new Error("当前连接无法选择目录");
+          const path = await pick();
+          return mayPick() ? path : undefined;
         } : undefined,
         openFiles: grant.files ? lifetime => textFiles(window, lifetime) : undefined,
         get hosting() { return !!containingWindow()?.guest; },

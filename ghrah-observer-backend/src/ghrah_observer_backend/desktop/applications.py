@@ -34,6 +34,7 @@ class Applications:
 
     declared: tuple[Application, ...] = ()
     incompatible: frozenset[str] = frozenset()
+    directory_pickers: frozenset[str] = frozenset()
 
     @property
     def desktop_only(self) -> frozenset[str]:
@@ -64,6 +65,8 @@ class Applications:
             capabilities = set()
             if key in tabs or key in lenders or key in hosts:
                 capabilities.add("tabs")
+            if key in self.directory_pickers:
+                capabilities.add("directoryPicker")
             if key in lenders:
                 capabilities.add("offer")
             if key in hosts:
@@ -80,12 +83,19 @@ def applications(
     lenders: frozenset[str],
     hosts: frozenset[str],
     files: frozenset[str],
+    directory_pickers: frozenset[str] = frozenset(),
 ) -> Applications:
     """拒绝畸形配置。缺少必要能力只停用对应应用，不降为普通构件。"""
     raw = config.get("desktop_applications", {})
     if not isinstance(raw, dict) or not raw.keys() <= assets:
         raise ValueError("desktop_applications 必须引用已配置的构件")
-    supported = {"tabs": tabs, "offer": lenders, "quote": hosts, "textFiles": files}
+    supported = {
+        "tabs": tabs,
+        "offer": lenders,
+        "quote": hosts,
+        "textFiles": files,
+        "directoryPicker": directory_pickers,
+    }
     declared = []
     incompatible = set()
     for key, value in raw.items():
@@ -115,4 +125,4 @@ def applications(
             declared.append(
                 Application(key, value["title"].strip(), frozenset(granted), value.get("titleEn"))
             )
-    return Applications(tuple(declared), frozenset(incompatible))
+    return Applications(tuple(declared), frozenset(incompatible), directory_pickers)

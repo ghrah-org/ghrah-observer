@@ -315,6 +315,7 @@ fn main() -> tauri::Result<()> {
     });
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
+            editor::pick_directory,
             editor::editor_open,
             editor::editor_save,
             editor::editor_release
@@ -341,7 +342,7 @@ fn main() -> tauri::Result<()> {
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .visible(!smoke && !verify).title(if welcome { "ghrah Desktop" } else { "ghrah · 正在连接" }).inner_size(1180.0, 800.0).min_inner_size(820.0, 540.0)
                 .disable_drag_drop_handler()
-                .initialization_script("window.__GHRAH_EDITOR__ = true;")
+                .initialization_script("window.__GHRAH_EDITOR__ = true; window.__GHRAH_DIRECTORY_PICKER__ = 1;")
                 .on_new_window(|_, _| NewWindowResponse::Deny)
                 .on_navigation(move |url| {
                     let mut state = allowed.lock().unwrap();

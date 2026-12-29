@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! 路径只来自系统对话框。页面只持有当前连接内的文档标识，不能按路径读写。
+//! 路径只来自系统对话框。文档使用连接内令牌，目录选择只返回路径，不授予读写。
 use crate::State;
 use rfd::AsyncFileDialog;
 use serde_json::{Value, json};
@@ -25,7 +25,8 @@ pub fn authorize(window: &WebviewWindow, desktop: &Url) -> std::result::Result<(
                 .window("main")
                 .local(false)
                 .remote(desktop.origin().ascii_serialization())
-                .permission("editor-documents"),
+                .permission("editor-documents")
+                .permission("directory-picker"),
         )
         .map_err(|e| e.to_string())
 }
@@ -135,6 +136,31 @@ fn register(docs: &mut HashMap<String, Document>, path: PathBuf, text: &str) -> 
     json!({ "token": token, "name": name })
 }
 
+fn directory_path(path: &Path) -> Result<String> {
+    if !path.is_absolute() || !path.is_dir() {
+        return Err("invalid");
+    }
+    path.to_str().map(str::to_owned).ok_or("invalid")
+}
+
+/// 用户只选择现有目录。调用方不能传入路径，也不能据此请求宿主读写文件。
+#[tauri::command]
+pub async fn pick_directory(
+    window: WebviewWindow,
+    state: tauri::State<'_, Shared>,
+) -> Result<Option<String>> {
+    let page = access(&window, &state)?;
+    let selected = AsyncFileDialog::new()
+        .set_parent(&window)
+        .set_title("选择工作目录（将向九夏提供完整路径）")
+        .pick_folder()
+        .await;
+    check_page(&window, &state, &page)?;
+    selected
+        .map(|folder| directory_path(folder.path()))
+        .transpose()
+}
+
 #[tauri::command]
 pub async fn editor_open(
     window: WebviewWindow,
@@ -207,6 +233,19 @@ pub fn editor_release(state: tauri::State<'_, Shared>, token: String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_existing_absolute_directories_are_returned() {
+        let root = tempfile::tempdir().unwrap();
+        let folder = root.path().join("项目 甲");
+        assert_eq!(directory_path(Path::new(".")), Err("invalid"));
+        assert_eq!(directory_path(&folder), Err("invalid"));
+        fs::create_dir(&folder).unwrap();
+        assert_eq!(directory_path(&folder).unwrap(), folder.to_str().unwrap());
+        let file = folder.join("a");
+        fs::write(&file, "").unwrap();
+        assert_eq!(directory_path(&file), Err("invalid"));
+    }
 
     #[test]
     fn save_and_reopen_without_exposing_the_directory() {

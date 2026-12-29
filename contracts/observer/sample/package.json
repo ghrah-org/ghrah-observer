@@ -7,7 +7,7 @@
     "test": "tsc --strict --target es2022 --module nodenext --noEmit limits.ts && pnpm run build && node check.mjs"
   },
   "devDependencies": {
-    "@ghrah/observer-web": "file:../ghrah-observer-web-0.2.0.tgz",
+    "@ghrah/observer-web": "file:../ghrah-observer-web-0.3.0.tgz",
     "typescript": "5.9.3"
   }
 }

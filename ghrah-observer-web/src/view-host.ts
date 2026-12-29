@@ -31,6 +31,11 @@ export function viewHost(base: MountHost, root = true) {
   const host = Object.freeze<ObserverHost>({
     connection,
     contentId: base.contentId,
+    pickDirectory: root && base.pickDirectory ? async () => {
+      if (lifetime.aborted) return;
+      const path = await base.pickDirectory!();
+      return lifetime.aborted ? undefined : path;
+    } : undefined,
     files: root ? base.openFiles?.(lifetime) : undefined,
     setTabLabel: root && base.setTabLabel
       ? name => { if (!lifetime.aborted) base.setTabLabel!(name); } : undefined,

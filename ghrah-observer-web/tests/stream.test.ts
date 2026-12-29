@@ -91,12 +91,13 @@ test("挂载撤回在下一次连接通知前解除接收端、订阅和可取�
   assert.equal(released, 1);
 });
 
-test("文件、标签标题与引用只交给根挂载，撤回令旧回调失效", () => {
+test("文件、标签标题与引用只交给根挂载，撤回令旧回调失效", async () => {
   const { api } = connection("url", () => {}, () => {});
   const labels: (string | undefined)[] = [];
   const received: string[] = [];
   const base = {
     connection: api, hosting: true, async request() {}, async upload() {},
+    async pickDirectory() { return "/目录"; },
     openFiles: (signal: AbortSignal) => textFiles({} as Window, signal),
     setTabLabel: (name?: string) => labels.push(name),
     quote: (text: string) => !!received.push(text),
@@ -105,6 +106,8 @@ test("文件、标签标题与引用只交给根挂载，撤回令旧回调失�
   const child = viewHost(base, false);
   assert.equal(root.host.files?.mode, "download");
   assert.equal(child.host.files, undefined);
+  assert.equal(child.host.pickDirectory, undefined);
+  const pending = root.host.pickDirectory!();
   assert.equal(child.host.setTabLabel, undefined);
   assert.equal(child.host.quote, undefined);
   assert.equal(child.host.hosting, false);
@@ -113,6 +116,8 @@ test("文件、标签标题与引用只交给根挂载，撤回令旧回调失�
   label("示例");
   assert.ok(send("选区"));
   root.dispose();
+  assert.equal(await pending, undefined);
+  assert.equal(await root.host.pickDirectory!(), undefined);
   label("旧标题");
   assert.equal(send("迟到"), false);
   assert.deepEqual(labels, ["示例", undefined]);

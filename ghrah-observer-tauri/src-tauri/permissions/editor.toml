@@ -3,3 +3,8 @@
 identifier = "editor-documents"
 description = "仅允许通过系统对话框选择文本文件、保存和释放已选择的文档。"
 commands.allow = ["editor_open", "editor_save", "editor_release"]
+
+[[permission]]
+identifier = "directory-picker"
+description = "仅通过系统对话框选择已有目录，返回路径，不提供文件访问。"
+commands.allow = ["pick_directory"]

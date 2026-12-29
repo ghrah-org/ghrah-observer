@@ -85,3 +85,28 @@ def test_optional_grants_do_not_imply_each_other():
 def test_malformed_declaration_rejected(patch):
     with pytest.raises(ValueError):
         _desktop(BASE | patch)
+
+
+def test_picker_is_independent_and_preserves_the_ordinary_page() -> None:
+    """普通应用与声明式应用都需显式获准，文件和借用许可不隐含目录选择。"""
+    rules = _rules({}, directory_pickers=KEYS)
+    assert not rules.desktop_only
+    desktop = Desktop(Catalog(1, (CHILD, ROOT)), applications=rules)
+    assert encode(desktop.snapshot())["applications"] == [
+        {
+            "entry": ROOT.publication,
+            "title": "Demo",
+            "tabs": False,
+            "files": False,
+            "directoryPicker": True,
+        }
+    ]
+    spec = BASE | {"optional": ["directoryPicker"]}
+    for denied in (
+        _desktop(spec, files=KEYS, lenders=KEYS),
+        _desktop(BASE, directory_pickers=KEYS),
+    ):
+        assert "directoryPicker" not in encode(denied.snapshot())["applications"][0]
+    assert _desktop(spec, directory_pickers=KEYS).snapshot().applications[0].capabilities == {
+        "directoryPicker"
+    }

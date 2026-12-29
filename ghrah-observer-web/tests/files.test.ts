@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { localFiles, textFiles } from "../src/desktop/files.ts";
+import { directoryPicker, localFiles, textFiles } from "../src/desktop/files.ts";
 
 test("Tauri 打开、保存和释放只传递本页文档令牌，另存与取消不重用原件", async () => {
   const calls: unknown[] = [];
@@ -91,4 +91,21 @@ test("撤回后迟到的打开结果立即释放，缺失原生桥时只提供�
   assert.ok(download.inputOnly && download.copyOnly && download.mode === "download");
   const browser = textFiles({ showSaveFilePicker() {} } as unknown as Window, signal);
   assert.ok(browser.inputOnly && !browser.copyOnly && browser.mode === "browser");
+});
+
+test("仅专用宿主可以选目录，取消不返回路径，拒绝相对路径", async () => {
+  const results = [null, "/资料 甲 ", "D:\\资料", "\\\\share\\dir", "fake", 42];
+  const bridge = { async invoke(...args: unknown[]) {
+    assert.deepEqual(args, ["pick_directory"]);
+    return results.shift();
+  } };
+  const web = { showDirectoryPicker() { assert.fail(); }, __TAURI_INTERNALS__: bridge };
+  assert.equal(directoryPicker(web as unknown as Window), undefined);
+  const pick = directoryPicker({ ...web, __GHRAH_DIRECTORY_PICKER__: 1 } as unknown as Window)!;
+  assert.equal(await pick(), undefined);
+  assert.equal(await pick(), "/资料 甲 ");
+  assert.equal(await pick(), "D:\\资料");
+  assert.equal(await pick(), "\\\\share\\dir");
+  await assert.rejects(pick(), /目录路径/);
+  await assert.rejects(pick(), /目录路径/);
 });

@@ -2,7 +2,7 @@
 export type ObserverHostVersion = 1;
 
 /** 随服务发布声明交给组合方的桌面要求。未获准的必需能力会阻止启动。 */
-export type ObserverCapability = "tabs" | "offer" | "quote" | "textFiles";
+export type ObserverCapability = "tabs" | "offer" | "quote" | "textFiles" | "directoryPicker";
 
 export interface ObserverApplication {
   readonly title: string;
@@ -53,6 +53,8 @@ export interface ObserverTextFiles {
 export interface ObserverHost {
   /** 仅当前根挂载获得。缺省表示没有相应许可。 */
   readonly files?: ObserverTextFiles;
+  /** 在本机桌面选择目录，取消返回 undefined。路径本身不授予文件访问权限。 */
+  pickDirectory?(): Promise<string | undefined>;
   setTabLabel?(name?: string): void;
   /** 由桌面按当前挂载提供，组件卸载时须撤回本次接收端。 */
   readonly borrowed?: boolean;
