@@ -6,7 +6,7 @@ targets = ["linux-x86_64"]
 kind = "local"
 path = "."
 include = [
-    "tsconfig.web.json",
+    "tsconfig.web.json", "LICENSES/CC0-1.0.txt",
     "ghrah-observer-web/package.json", "ghrah-observer-web/pnpm-lock.yaml",
     "ghrah-observer-web/tsconfig.json", "ghrah-observer-web/build.mts", "ghrah-observer-web/src/",
     "ghrah-web-style/build.mts", "ghrah-web-style/tokens.json",
@@ -41,12 +41,26 @@ to = "web/theme/"
 
 [packages.ghrah-observer]
 version = "0.3.0-alpha.0"
-revision = 14
+revision = 18
 summary = "带默认主题的 Observer Web 壳"
-license = "Apache-2.0"
+license = "Apache-2.0 AND CC0-1.0"
 maintainers = ["ghrah"]
-requires = [{ id = "ghrah-observer-backend", version = "=0.1.0-alpha.0", revision = 8 }]
+requires = [{ id = "ghrah-observer-backend", version = "=0.1.0-alpha.0", revision = 12 }]
 files = [
-    { path = "web/shell/", export = "shell", format = "web-assets", members = ["index.html", "app.js", "style.css", "vue.js"] },
+    { path = "web/shell/", export = "shell", format = "web-assets", members = ["index.html", "app.js", "style.css", "vue.js",
+      "wallpapers.json",
+      "CC0-1.0.txt",
+      "wall-blue-mystic-small.webp",
+      "wall-blue-mystic.webp",
+      "wall-i-see-stars-small.webp",
+      "wall-i-see-stars.webp",
+      "wall-morning-at-sea-small.webp",
+      "wall-morning-at-sea.webp",
+      "wall-nature-mirror-small.webp",
+      "wall-nature-mirror.webp",
+      "wall-phare-du-petit-minou-small.webp",
+      "wall-phare-du-petit-minou.webp",
+      "wall-pink-house-small.webp",
+      "wall-pink-house.webp"] },
     { path = "web/theme/", export = "style", format = "web-assets", members = ["theme.css", "tokens.json"] },
 ]

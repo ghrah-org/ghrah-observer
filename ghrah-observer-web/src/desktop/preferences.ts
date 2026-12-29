@@ -1,12 +1,11 @@
-import { computed, h, reactive, ref, watch } from "vue";
-import { t } from "./locale.ts";
-import { landscape } from "./art.ts";
-import { scenes, type PreferenceStore } from "./desktop-prefs.ts";
+import { h, reactive, ref, watch } from "vue";
+import { language, t } from "./locale.ts";
+import { useWallpaper } from "./wallpaper.ts";
+import type { PreferenceStore } from "./desktop-prefs.ts";
 
-export function usePreferences(store: PreferenceStore) {
+export function usePreferences(store: PreferenceStore, connected: () => boolean) {
   const { initial } = store;
-  const scene = ref(initial.scene);
-  const background = computed(() => landscape(scenes.indexOf(scene.value)));
+  const wallpaper = useWallpaper(store, connected);
   const autoHide = ref(initial.autoHide);
   const compact = ref(initial.compact);
   const shortcuts = ref(initial.shortcuts);
@@ -18,7 +17,6 @@ export function usePreferences(store: PreferenceStore) {
   watch(autoHide, value => save({ autoHide: value }));
   watch(compact, value => save({ compact: value }));
   watch(shortcuts, value => save({ shortcuts: value }));
-  watch(scene, value => save({ scene: value }));
   watch(() => [...unpinned], value => save({ unpinned: value }));
   function notice() {
     return h("small", { role: "status" }, failed.value ? t.notSaved :
@@ -32,16 +30,13 @@ export function usePreferences(store: PreferenceStore) {
   }
   function render() {
     return h("div", { class: "obs-settings" }, [
-      h("h2", t.wallpaper),
-      h("div", { class: "obs-scenes" }, scenes.map((name, i) =>
-        h("button", {
-          "aria-pressed": scene.value === name, onClick: () => { scene.value = name; },
-        }, [h("span", { class: "obs-swatch obs-scene-" + i }), t[name]]))),
+      wallpaper.render(),
+      h("h3", language === "zh-CN" ? "Dock 与快捷方式" : "Dock and shortcuts"),
       option(t.autoHide, autoHide, t.dockHint),
       option(t.compact, compact),
       option(t.showShortcuts, shortcuts),
       notice(),
     ]);
   }
-  return { render, autoHide, compact, shortcuts, background, unpinned, failed };
+  return { render, autoHide, compact, shortcuts, background: wallpaper.background, unpinned, failed };
 }

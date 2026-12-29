@@ -120,7 +120,7 @@ export async function openPreferences(env: Environment) {
     return queue.then(() => !failed);
   }
   if (!legacy && !failed && Object.keys(migration).length) await save(migration);
-  return { initial, failed, legacy, native, save };
+  return { initial, failed, legacy, native, save, previousScene: saved.scene == null ? undefined : initial.scene };
 }
 
 export type PreferenceStore = Awaited<ReturnType<typeof openPreferences>>;

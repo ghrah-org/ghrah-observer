@@ -5,6 +5,7 @@ mod connection;
 mod editor;
 mod platform;
 mod preferences;
+mod wallpaper;
 use platform::STARTUP;
 
 use connection::Connection;
@@ -321,6 +322,7 @@ fn main() -> tauri::Result<()> {
             editor::pick_directory,
             chrome::desktop_window,
             preferences::desktop_preferences,
+            wallpaper::desktop_wallpaper,
             editor::editor_open,
             editor::editor_save,
             editor::editor_release
@@ -349,6 +351,7 @@ fn main() -> tauri::Result<()> {
                 .visible(!smoke && !verify).title(if welcome { "ghrah Desktop" } else { "ghrah · 正在连接" }).inner_size(1180.0, 800.0).min_inner_size(820.0, 540.0)
                 .initialization_script(chrome::initialization())
                 .initialization_script("window.__GHRAH_DESKTOP_PREFS__ = 1;")
+                .initialization_script("window.__GHRAH_WALLPAPER__ = 1;")
                 .disable_drag_drop_handler()
                 .initialization_script("window.__GHRAH_EDITOR__ = true; window.__GHRAH_DIRECTORY_PICKER__ = 1;")
                 .on_new_window(|_, _| NewWindowResponse::Deny)

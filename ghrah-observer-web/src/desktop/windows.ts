@@ -134,8 +134,8 @@ export function useWindows(windows: Readonly<Ref<readonly WindowRef[]>>) {
       const w = stage.value?.clientWidth ?? window.innerWidth;
       const h = stage.value?.clientHeight ?? window.innerHeight;
       const compact = entry === preferences;
-      const width = Math.min(compact ? 520 : 1180, w * 0.92);
-      const height = Math.min(compact ? 390 : 860, h * 0.92);
+      const width = Math.min(compact ? 660 : 1180, w * 0.92);
+      const height = Math.min(compact ? 640 : 860, h * 0.92);
       const offset = (frames.size % 4) * 18;
       frames.set(id, {
         id, minimized: false, maximized: false, z: ++layer,

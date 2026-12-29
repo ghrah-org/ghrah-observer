@@ -1,0 +1,81 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+.obs-wallpaper, .obs-landscape {
+  position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1;
+  pointer-events: none; user-select: none; background: #122131;
+}
+.obs-settings {
+  --wp-accent: light-dark(#086d74, #77dfd7);
+  --wp-soft: light-dark(#edf3f5, #ffffff12);
+  padding: 22px 26px 30px;
+  max-width: 870px;
+  margin: auto;
+}
+.obs-settings h2 { font-size: 19px; letter-spacing: .02em; margin: 0; }
+.obs-settings h3 { font-size: 15px; margin: 20px 0 10px; }
+.wp-library header, .wp-options, .wp-sources div {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+}
+.wp-library button:focus-visible, .wp-sources summary:focus-visible { outline: 2px solid #df8c12; outline-offset: 3px; }
+.wp-library button.wp-reset, .wp-sources summary { color: var(--wp-accent); font-size: 13px; cursor: pointer; }
+.wp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 17px 0 14px; }
+.wp-library button.wp-tile {
+  position: relative; isolation: isolate; overflow: hidden; border-radius: 10px; padding: 0;
+  color: white; font-size: 12px; font-weight: 500; background: #1f3749; width: 100%; aspect-ratio: 1.78;
+}
+.wp-tile img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.wp-tile span {
+  position: absolute; inset: auto 0 0; text-align: start; padding: 24px 11px 8px;
+  background: linear-gradient(transparent, #06101dc4); text-shadow: 0 1px 3px #101820;
+}
+.wp-tile:hover img { filter: brightness(1.1); }
+.wp-tile[aria-pressed=true] { box-shadow: 0 0 0 2px Canvas, 0 0 0 4px var(--wp-accent); }
+.wp-tile i {
+  display: grid; place-content: center; position: absolute; top: 8px; left: 8px; width: 20px; height: 20px;
+  background: #087079; color: white; border-radius: 50%; border: 1px solid #fff; font: bold 14px system-ui;
+}
+.wp-library .wp-tile[aria-pressed=true]:focus-visible { outline-offset: 6px; }
+.wp-classics, .wp-modes, .wp-dialog footer { display: flex; gap: 4px; flex-wrap: wrap; }
+.wp-classics i { width: 16px; height: 16px; border-radius: 50%; box-shadow: 0 0 0 1px #74889745; }
+.wp-classics button, .wp-modes button { font-size: 12px; padding: 5px 9px; }
+.wp-classics button[aria-pressed=true] { color: var(--wp-accent); background: var(--wp-soft); }
+.wp-modes { padding: 3px; border-radius: 9px; background: var(--wp-soft); }
+.wp-modes button[aria-pressed=true] {
+  font-weight: 600; background: light-dark(white, #495660); box-shadow: 0 1px 3px #121a2626;
+}
+.wp-personal {
+  display: grid; grid-auto-flow: column; grid-auto-columns: 135px; gap: 12px;
+  overflow-x: auto; padding: 6px; margin: -5px -6px 4px;
+}
+.wp-personal > div { position: relative; }
+.wp-personal button.wp-upload {
+  aspect-ratio: 1.78; border: 1px dashed #7396a9; background: var(--wp-soft);
+  font-size: 13px; color: var(--wp-accent); gap: 5px;
+}
+.wp-upload span { font-size: 23px; line-height: 1; }
+.wp-personal button.wp-delete {
+  position: absolute; right: 4px; top: 4px; border: 1px solid #ffffff80; border-radius: 50%;
+  color: white; background: #102333ad; width: 26px; height: 26px; font-size: 18px;
+}
+.wp-personal button.wp-delete:hover { background: #b23239; }
+.wp-library { padding-bottom: 15px; border-bottom: 1px solid #8195a73f; }
+.wp-library [role=alert] { color: light-dark(#a33b22, #ffa991); font-size: 13px; }
+.wp-sources { font-size: 13px; margin-top: 10px; }
+.wp-sources small { display: block; margin: 8px 0; }
+.wp-sources div { padding: 4px 0; }
+.wp-dialog {
+  width: min(520px, 82vw); padding: 20px; border: 0; border-radius: 16px;
+  box-shadow: 0 8px 32px #0004; background: Canvas; color: CanvasText;
+}
+.wp-dialog::backdrop { background: #0c1c325e; }
+.wp-dialog img { display: block; width: 100%; max-height: 52vh; margin: 16px auto; border-radius: 9px; background: #122131; }
+.wp-dialog .wp-modes { width: fit-content; margin: auto; }
+.wp-dialog footer { justify-content: end; margin-top: 16px; }
+.wp-dialog footer button { padding: 8px 16px; }
+.wp-dialog button.wp-apply { background: #086d74; color: white; }
+.wp-dialog button.wp-apply:hover { background: #075861; }
+@container obs-window (width < 500px) {
+  .obs-settings { padding: 16px; }
+  .wp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wp-options { gap: 6px; }
+  .wp-classics button { padding-inline: 5px; }
+}

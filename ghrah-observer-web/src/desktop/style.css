@@ -15,7 +15,6 @@
 }
 #app > .obs-desktop.compact { --tile: 34px; --dock-gap: 6px; }
 #app > .obs-desktop.auto-hide { grid-template-rows: 36px minmax(0, 1fr); }
-.obs-landscape { position: absolute; z-index: -1; width: 100%; height: 100%; }
 :is(.obs-bar, .obs-title, .obs-tabs, .obs-hostbar, .obs-launcher, .obs-dock, .obs-settings, .obs-shortcuts) button {
   font: inherit;
   color: inherit;
@@ -79,7 +78,7 @@
   overflow: auto;
 }
 .obs-shortcuts button, .obs-launcher button { flex-direction: column; width: 100%; min-width: 0; }
-.obs-shortcuts button { text-shadow: 0 1px 4px #102333; font-size: 13px; padding: 10px 4px; }
+.obs-shortcuts button { text-shadow: 0 1px 3px #000, 0 0 6px #102333, 0 1px 10px #102333; font-size: 13px; padding: 10px 4px; }
 .obs-badge {
   display: grid;
   place-items: center;
@@ -241,12 +240,6 @@
   height: 16px;
   background: linear-gradient(135deg, transparent 47%, #758495a6 49% 54%, transparent 56% 64%, #758495a6 66% 71%, transparent 73%);
 }
-.obs-settings { padding: 20px 6%; }
-.obs-settings h2 { font-size: 15px; margin: 0 0 12px; }
-.obs-scenes { display: flex; gap: 12px; margin-bottom: 18px; }
-.obs-scenes button { flex: 1; flex-direction: column; }
-.obs-scenes button[aria-pressed=true] { box-shadow: 0 0 0 2px #429aab; }
-.obs-swatch { width: 100%; height: 60px; border-radius: 6px; }
 .obs-scene-0 { background: linear-gradient(#225977, #ffcf9e 54%, #236076 56%, #112b43); }
 .obs-scene-1 { background: linear-gradient(#454378, #ffc496 54%, #a65d7e 56%, #211f3e); }
 .obs-scene-2 { background: linear-gradient(#071a36, #87b4ba 54%, #345679 56%, #081b2c); }

@@ -99,7 +99,7 @@ function useDesktop(store: PreferenceStore) {
       if (!item.app.native) session.send({ action: "show", target: item.app.id });
     } else session.send({ action: "launch", target: item.key });
   }
-  const settings = usePreferences(store);
+  const settings = usePreferences(store, () => session.status.value === "connected");
   const controls = useControls({
     open,
     canExit: item => session.writable.value && !waiting(item.app?.session?.exit),
