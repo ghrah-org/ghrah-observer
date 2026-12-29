@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { withWindowsEdge } from "./windows-edge.ts";
-import { root, start, writeAgentconfManifest } from "./observer-runtime.ts";
+import { revealDock, root, start, writeAgentconfManifest } from "./observer-runtime.ts";
 
 async function sample(canvas: Locator) {
   return canvas.evaluate((node: HTMLCanvasElement) => {
@@ -118,11 +118,13 @@ test("Linux 私有 Blender 逐窗呈现、输入与独立撤回", async ({ runti
       data: { request_id: "r", name: "渲染讨论", project_id },
     })).toBeOK();
     const subject = dock.getByRole("button", { name: "Subject" });
+    await revealDock(page);
     await subject.click();
     await page.getByRole("button", { name: "建模项目", exact: true }).click();
     await page.locator(".room-list-row").filter({ hasText: "渲染讨论" }).click();
     const draft = page.getByLabel("消息", { exact: true });
     await draft.fill("请检查立方体的光照");
+    await revealDock(page);
     await subject.click();
     await expect(draft).toBeHidden();
     const borrow = render.getByRole("combobox", { name: "借入标签" });

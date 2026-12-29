@@ -98,6 +98,7 @@ function useDesktop() {
       if (!item.app.native) session.send({ action: "show", target: item.app.id });
     } else session.send({ action: "launch", target: item.key });
   }
+  const settings = usePreferences();
   const controls = useControls({
     open,
     canExit: item => session.writable.value && !waiting(item.app?.session?.exit),
@@ -113,14 +114,16 @@ function useDesktop() {
         session.send({ action: "exit", target: item.app.id });
       }
     },
+  }, () => settings.autoHide.value && !!wm.front.value, () => {
+    const front = wm.front.value && wm.lookup(wm.front.value);
+    if (front) wm.focus(front);
   });
-  return { session, wm, entries, controls, selected, windows };
+  return { session, wm, entries, controls, selected, windows, settings };
 }
 
 export const Desktop = defineComponent({
   setup() {
-    const { session, wm, entries, controls, selected, windows } = useDesktop();
-    const settings = usePreferences();
+    const { session, wm, entries, controls, selected, windows, settings } = useDesktop();
     const loans = useLoans(session);
     const labels = reactive(new Map<string, string>());
     const Content = useContent(session, loans, selected, labels);
@@ -129,7 +132,10 @@ export const Desktop = defineComponent({
       const byEntry = new Map(list.map(item => [item.key, item]));
       const active = list.find(item => item.frame && item.frame.id === wm.front.value);
       const connected = session.status.value === "connected";
-      return h("main", { lang: language, class: ["obs-desktop", { compact: settings.compact.value }] }, [
+      return h("main", {
+        lang: language, class: ["obs-desktop", { compact: settings.compact.value, "auto-hide": settings.autoHide.value }],
+        onPointermoveCapture: controls.move, onPointerleave: controls.leave, onPointercancel: controls.leave,
+      }, [
         settings.background.value,
         controls.bar(list, active?.title ?? t.desktop, connected),
         h("div", { class: "obs-stage", ref: wm.stage }, [
@@ -157,8 +163,9 @@ export const Desktop = defineComponent({
             ]);
           }) ?? [])),
         ]),
-        controls.dock(list, wm.front.value),
-        controls.launcher(list),
+        h("div", { class: "obs-shelf" }, [
+          controls.dock(list, wm.front.value), controls.launcher(list),
+        ]),
         statusMessage(session),
       ]);
     };

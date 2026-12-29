@@ -1,12 +1,12 @@
-import { h } from "vue";
+import { h, type HTMLAttributes } from "vue";
 import { icon } from "./art.ts";
 import { t } from "./locale.ts";
 import type { Entry, Actions } from "./entries.ts";
 import { badge } from "./badge.ts";
 
 export function dock(entries: Entry[], actions: Actions, front: string | undefined,
-  expanded: boolean, toggle: (e: MouseEvent) => void) {
-  return h("nav", { class: "obs-dock", "aria-label": "Dock" }, [
+  expanded: boolean, toggle: (e: MouseEvent) => void, attrs: HTMLAttributes) {
+  return h("nav", { ...attrs, class: "obs-dock", "aria-label": "Dock" }, [
     h("button", { "aria-label": t.launcher, title: t.launcher, "aria-controls": "obs-launcher",
       "aria-expanded": expanded, onClick: toggle },
     [h("span", { class: "obs-badge grid" }, [icon("launcher")])]),

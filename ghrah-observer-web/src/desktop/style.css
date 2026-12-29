@@ -1,19 +1,20 @@
 /* 桌面样式只覆盖壳的控件，应用内容自行决定配色和排版。 */
 #app > .obs-desktop {
   --tile: 46px;
-  --dock-height: calc(var(--tile) + 42px);
+  --dock-gap: 9px;
   --glass: rgb(21 37 52 / 77%);
   --edge: 1px solid rgb(255 255 255 / 23%);
   position: relative;
   isolation: isolate;
   display: grid;
-  grid-template-rows: 36px minmax(0, 1fr) var(--dock-height);
+  grid-template-rows: 36px minmax(0, 1fr) auto;
   overflow: hidden;
   background: #143451;
   font: var(--ghrah-ui-font-size-body, 0.875rem)/var(--ghrah-ui-line-height-body, 1.4) var(--ghrah-ui-font-family, system-ui, sans-serif);
   color: white;
 }
-.obs-desktop.compact { --tile: 34px; }
+#app > .obs-desktop.compact { --tile: 34px; --dock-gap: 6px; }
+#app > .obs-desktop.auto-hide { grid-template-rows: 36px minmax(0, 1fr); }
 .obs-landscape { position: absolute; z-index: -1; width: 100%; height: 100%; }
 :is(.obs-bar, .obs-title, .obs-tabs, .obs-hostbar, .obs-launcher, .obs-dock, .obs-settings, .obs-shortcuts) button {
   font: inherit;
@@ -92,20 +93,43 @@
 .obs-badge.settings { background: linear-gradient(150deg, #a8bed5, #425878); }
 .obs-badge.grid { background: linear-gradient(145deg, #fffef8, #c0d7e6); color: #153655; }
 .obs-badge svg { width: 60%; height: 60%; }
-.obs-dock {
-  align-self: center;
-  justify-self: center;
+/* 启动器以 Dock 的实际高度为基准。浮层空白处不截获应用底边的操作。 */
+.obs-shelf {
+  position: relative;
+  z-index: 1;
   display: flex;
-  max-width: calc(100vw - 30px);
+  justify-content: center;
+  padding-block: var(--dock-gap);
+  min-width: 0;
+  pointer-events: none;
+}
+.obs-desktop.auto-hide > .obs-shelf { position: absolute; inset: auto 0 0; }
+.obs-shelf > :is(.obs-dock, .obs-launcher) { pointer-events: auto; }
+.obs-dock {
+  box-sizing: border-box;
+  display: flex;
+  max-width: calc(100% - 24px);
   overflow-x: auto;
   padding: 3px 6px;
   border-radius: 21px;
-  background: rgb(191 226 255 / 17%);
+  background: rgb(26 46 65 / 78%);
+  transition: transform 160ms ease-out, opacity 160ms ease-out, visibility 0s;
 }
-.obs-dock button { position: relative; padding: 6px 7px 10px; border-radius: 15px; }
+.obs-shelf > .obs-dock[inert] {
+  transform: translateY(calc(100% + var(--dock-gap)));
+  opacity: 0;
+  visibility: hidden;
+  transition-delay: 0s, 0s, 160ms;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .obs-shelf > .obs-dock { transition: none; }
+}
+.obs-dock button:focus-visible { outline: 2px solid #a3fff0; outline-offset: -2px; }
+.obs-dock button { flex: none; position: relative; padding: 6px 7px 10px; border-radius: 15px; }
 .obs-dock button:first-child::after { content: ""; position: absolute; right: 0; height: 55%; border-right: var(--edge); }
 .obs-dock button:first-child { margin-right: 5px; padding-right: 13px; }
-.obs-dock .obs-badge { width: var(--tile); height: var(--tile); font-size: calc(var(--tile) * .56); }
+.obs-dock button > .obs-badge { width: var(--tile); height: var(--tile); font-size: calc(var(--tile) * .56); }
 .obs-dock .running::after {
   content: "";
   position: absolute;
@@ -128,11 +152,11 @@
 .obs-popup p { margin: 22px auto; opacity: .8; text-align: center; }
 .obs-launcher {
   z-index: 2;
-  bottom: var(--dock-height);
+  bottom: 100%;
   left: 50%;
   transform: translateX(-50%);
   width: min(500px, 94vw);
-  max-height: calc(100% - var(--dock-height) - 50px);
+  max-height: calc(100dvh - 100% - 50px);
 }
 .obs-launcher label { display: flex; align-items: center; padding: 8px 12px; gap: 10px; background: #ffffff15; border-radius: 10px; }
 .obs-launcher label:focus-within { box-shadow: inset 0 0 0 2px #90e6df; }
@@ -213,13 +237,16 @@
 .obs-scene-0 { background: linear-gradient(#225977, #ffcf9e 54%, #236076 56%, #112b43); }
 .obs-scene-1 { background: linear-gradient(#454378, #ffc496 54%, #a65d7e 56%, #211f3e); }
 .obs-scene-2 { background: linear-gradient(#071a36, #87b4ba 54%, #345679 56%, #081b2c); }
-.obs-settings label { display: flex; justify-content: space-between; padding: 12px 0; border-top: 1px solid #8195a73f; }
-.obs-settings input { width: 17px; height: 17px; accent-color: #197c80; }
+.obs-settings label small { display: block; margin-top: 3px; }
+.obs-settings label { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 12px 0; border-top: 1px solid #8195a73f; }
+.obs-settings input { flex: none; width: 17px; height: 17px; accent-color: #197c80; }
 .obs-settings small { opacity: .72; }
 .obs-notice { position: absolute; top: 48px; left: 50%; transform: translateX(-50%); border-radius: var(--ghrah-ui-radius-lg, 12px); z-index: 2; }
 @media (max-width: 620px) {
-  #app > .obs-desktop { --tile: 34px; --dock-height: 62px; }
-  .obs-bar { padding: 0 10px; gap: 6px; }
+  #app > .obs-desktop { --tile: 34px; --dock-gap: 4px; }
+  #app > .obs-desktop.compact { --tile: 30px; --dock-gap: 4px; }
+  .obs-bar { padding: 0 8px; gap: 4px; }
+  .obs-bar > time { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .obs-bar > span, .obs-grip, .obs-title button:nth-last-child(2) { display: none; }
   .obs-window { inset: 0 !important; width: 100% !important; height: 100% !important; border-radius: 0; }
   .obs-notice { width: 84vw; }

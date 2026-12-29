@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { root, start, writeAgentconfManifest } from "./observer-runtime.ts";
+import { revealDock, root, start, writeAgentconfManifest } from "./observer-runtime.ts";
 
 async function withDesktop(page: Page, fixture: "chat" | "project", run: (runtime: Awaited<ReturnType<typeof start>>) => Promise<void>) {
   const directory = await mkdtemp(join(tmpdir(), "ghrah-desktop-"));
@@ -103,6 +103,7 @@ test("模块失败可重试，窗口可拖动和缩放，撤回后不得自动�
     await page.route("**/components/subject/project-*.js", route => route.abort(), { times: 1 });
     await dock(page, "Subject").click();
     await expect(page.getByText(/无法加载 project.management/)).toBeVisible();
+    await revealDock(page);
     await dock(page, "桌面设置").click();
     const settings = page.locator('.obs-window[aria-label="桌面设置"]');
     await expect(settings).toBeVisible();
@@ -126,16 +127,20 @@ test("模块失败可重试，窗口可拖动和缩放，撤回后不得自动�
     await settings.getByRole("button", { name: "最大化" }).click();
     await expect(settings).toHaveClass(/maximized/);
     await settings.getByRole("button", { name: "还原" }).click();
+    await revealDock(page);
     await dock(page, "Subject").click();
     await page.getByRole("button", { name: "重试", exact: true }).click();
     await expect(page.locator(".subject-project")).toBeVisible();
+    await revealDock(page);
     await dock(page, "桌面设置").click();
     await expect(settings).toHaveClass(/front/);
     await page.screenshot({ path: test.info().outputPath("windows.png") });
     await control("stop", "subject");
+    await revealDock(page);
     await expect(dock(page, "Subject")).toHaveCount(0);
     await expect(settings).toBeVisible();
     await control("start", "subject");
+    await revealDock(page);
     await expect(dock(page, "Subject")).toBeEnabled();
     await expect(page.locator(".subject-project")).toHaveCount(0);
     await page.setViewportSize({ width: 390, height: 844 });
@@ -155,6 +160,7 @@ test("断线后保留当前视图，取消重连不丢失窗口，确认后新�
     await project.getByRole("button", { name: "断开连接" }).click();
     const reconnect = page.getByRole("button", { name: "新建桌面" });
     await expect(reconnect).toBeVisible();
+    await revealDock(page);
     await expect(dock(page, "桌面设置")).toBeDisabled();
     await expect(page.getByRole("button", { name: "关闭窗口" })).toBeDisabled();
     page.once("dialog", dialog => dialog.dismiss());
@@ -310,6 +316,7 @@ test("同一实例拆出 Room 后合回，跨窗移动与关窗保管不重建�
     await take.selectOption(content);
     await expect(editor).toHaveValue("独立窗续写");
     expect(await editor.evaluate((el, old) => el === old, original)).toBe(true);
+    await revealDock(page);
     await expect(dock(page, "Subject")).toHaveCount(1);
   });
 });
@@ -425,6 +432,7 @@ test("编辑器借还真实 Room，关来源窗后继续输入并按原内容恢
       name: "演示.txt", mimeType: "text/plain", buffer: Buffer.from("demo"),
     });
     await started.promise;
+    await revealDock(page);
     await dock(page, "文本编辑器").click();
     const borrow = editor.getByRole("combobox", { name: "借入标签" });
     await expect(borrow).toContainText("开发讨论");
@@ -452,6 +460,7 @@ test("编辑器借还真实 Room，关来源窗后继续输入并按原内容恢
     await expect(source.getByLabel("消息", { exact: true })).toBeVisible();
     await borrow.selectOption(tab);
     await expect(guest).toBeVisible();
+    await revealDock(page);
     await dock(page, "Subject").click();
     await source.getByRole("button", { name: "关闭窗口" }).click();
     await input.fill("关窗后续写");
@@ -462,6 +471,7 @@ test("编辑器借还真实 Room，关来源窗后继续输入并按原内容恢
     await expect(recipient).toHaveValue(agent_id);
     expect(await input.evaluate((el, old) => el === old, original)).toBe(true);
     await expect(source.locator(".room-draft-attachment")).toHaveCount(1);
+    await revealDock(page);
     await dock(page, "文本编辑器").click();
     await expect(text).toHaveValue("前缀示例代码\n第二行后缀");
     await borrow.selectOption(tab);
@@ -472,6 +482,7 @@ test("编辑器借还真实 Room，关来源窗后继续输入并按原内容恢
     await page.getByRole("button", { name: "退出 文本编辑器" }).click();
     await expect(editor).toHaveCount(0);
     await expect(source.getByLabel("消息", { exact: true })).toHaveValue("关窗后续写");
+    await revealDock(page);
     await dock(page, "文本编辑器").click();
     await expect(text).toHaveValue("");
     await text.fill("保留编辑器");
@@ -498,6 +509,7 @@ test("来源服务撤回会移除借入项，重新发布不会接管旧绑定",
     await page.getByRole("button", { name: "重启项目", exact: true }).click();
     await page.locator(".room-list-row").filter({ hasText: "撤回测试" }).click();
     await page.getByLabel("消息", { exact: true }).fill("不会交给下一次发布");
+    await revealDock(page);
     await dock(page, "文本编辑器").click();
     const text = page.getByRole("textbox", { name: "本地文本" });
     await text.fill("编辑器独立存活");
@@ -512,11 +524,13 @@ test("来源服务撤回会移除借入项，重新发布不会接管旧绑定",
     for (const service of dependents) await control("stop", service);
     await expect(guest.getByLabel("消息", { exact: true })).toHaveValue("不会交给下一次发布");
     await control("stop", "subject");
+    await revealDock(page);
     await expect(dock(page, "Subject")).toHaveCount(0);
     await expect(guest).toHaveCount(0);
     await expect(borrow).toHaveCount(0);
     await control("start", "subject");
     for (const service of dependents.toReversed()) await control("start", service);
+    await revealDock(page);
     await expect(dock(page, "Subject")).toBeEnabled();
     await expect(guest).toHaveCount(0);
     await expect(borrow).toBeDisabled();
