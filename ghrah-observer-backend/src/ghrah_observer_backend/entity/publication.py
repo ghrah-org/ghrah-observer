@@ -67,6 +67,7 @@ class Publication:
     module_asset: str
     routes: tuple[Route, ...]
     slots: frozenset[str]
+    target: str | None = None
 
 
 type Match = tuple[Publication, Route]

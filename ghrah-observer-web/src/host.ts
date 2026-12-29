@@ -1,11 +1,30 @@
 import { businessPath } from "./business-path.ts";
-import type { ObserverConnection, ObserverHost } from "./host-contract.ts";
+import type {
+  ObserverConnection, ObserverDesktopBridge, ObserverHost, ObserverRequestError, ObserverSession,
+} from "./host-contract.ts";
 import { decodeResponse, interrupted } from "./response.ts";
 
+export interface HostOptions {
+  readonly session?: ObserverSession;
+  readonly desktop?: ObserverDesktopBridge;
+  readonly onUnauthorized?: () => void;
+  readonly onLocked?: () => void;
+}
+
 /** 同源构件路由的统一浏览器入口。 */
-export function createHost(connection: ObserverConnection): ObserverHost {
+export function createHost(connection: ObserverConnection, options: HostOptions = {}): ObserverHost {
+  const { session, desktop, onUnauthorized, onLocked } = options;
+  function notifyAuth(error: unknown) {
+    if (error instanceof Error) {
+      const { status, code } = error as ObserverRequestError;
+      if (status === 401 && code === "UNAUTHENTICATED") onUnauthorized?.();
+      if (status === 423 && code === "SESSION_LOCKED") onLocked?.();
+    }
+  }
   return Object.freeze<ObserverHost>({
     connection,
+    ...(session ? { session } : {}),
+    ...(desktop ? { desktop } : {}),
     async request(path, method = "GET", { body, signal } = {}) {
       if (signal?.aborted) throw interrupted(signal);
       const url = businessPath(path, method, false, body !== undefined);
@@ -20,7 +39,12 @@ export function createHost(connection: ObserverConnection): ObserverHost {
       } catch {
         throw interrupted(signal, response?.status);
       }
-      return decodeResponse(response.status, text);
+      try {
+        return decodeResponse(response.status, text);
+      } catch (error) {
+        notifyAuth(error);
+        throw error;
+      }
     },
     upload(path, file, { signal, onProgress } = {}) {
       return new Promise((resolve, reject) => {
@@ -43,7 +67,10 @@ export function createHost(connection: ObserverConnection): ObserverHost {
         transport.onload = () => {
           done();
           try { resolve(decodeResponse(transport.status, transport.responseText)); }
-          catch (error) { reject(error); }
+          catch (error) {
+            notifyAuth(error);
+            reject(error);
+          }
         };
         transport.onerror = transport.ontimeout = () => { done(); reject(interrupted(signal)); };
         transport.onabort = () => {

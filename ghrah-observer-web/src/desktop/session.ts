@@ -11,7 +11,10 @@ interface Notice {
 }
 
 /** 一个连接只接收本次会话的完整快照，不重放未确认命令。 */
-export function useSession(confirmRestart: () => boolean) {
+export function useSession(
+  confirmRestart: () => boolean,
+  onClosed?: (code: number) => void,
+) {
   const url = new URL("/observer/desktop/v1", location.href);
   url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
   const { api, status, report } = connection(url.href, connect, disconnect);
@@ -57,7 +60,10 @@ export function useSession(confirmRestart: () => boolean) {
     socket = next;
     next.onmessage = event => { if (socket === next) receive(event.data); };
     next.onclose = event => {
-      if (socket === next) stop(event.code === 1008 ? "invalid" : "disconnected");
+      if (socket === next) {
+        stop(event.code === 1008 ? "invalid" : "disconnected");
+        onClosed?.(event.code);
+      }
     };
   }
 

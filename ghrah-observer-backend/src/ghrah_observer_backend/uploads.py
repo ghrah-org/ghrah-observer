@@ -16,7 +16,7 @@ CHUNK_BYTES = 32 << 10
 
 async def _read_file(
     request: web.Request, config: UploadRoute
-) -> tuple[MultipartReader, BodyPartReader, dict[str, str]]:
+) -> tuple[MultipartReader, BodyPartReader, dict[str, object]]:
     """先校验请求和单文件元数据，再允许创建组件上传会话。"""
     if request.content_type != "multipart/form-data":
         raise ForwardError("UNSUPPORTED_ARCHIVE", "NOT_DISPATCHED")
@@ -30,7 +30,7 @@ async def _read_file(
     if not isinstance(part, BodyPartReader) or part.name != "file" or not part.filename:
         raise ForwardError("INVALID_ARGUMENT", "NOT_DISPATCHED")
 
-    arguments = {"filename": part.filename}
+    arguments: dict[str, object] = {"filename": part.filename}
     if config.requires_upload_token:
         tokens = request.query.getall("upload_token", [])
         if len(tokens) != 1 or not re.fullmatch(r"[0-9a-f]{32}", tokens[0]):
@@ -40,7 +40,13 @@ async def _read_file(
 
 
 async def upload(
-    request: web.Request, registry: Registry, publication: Publication, route: Route, bound: Invoke
+    request: web.Request,
+    registry: Registry,
+    publication: Publication,
+    route: Route,
+    bound: Invoke,
+    *,
+    actor: dict | None = None,
 ) -> CallOutcome:
     """转交文件名、块与提交动作，上传失败时取消会话。"""
     config = route.upload
@@ -51,8 +57,9 @@ async def upload(
         current = registry.route(request.method, request.path)
         return current is not None and current[0] is publication and current[1] is route
 
-    async def call(action: str, args: dict[str, str], timeout_ms: int) -> CallOutcome:
-        return await bound(action, args, timeout_ms=timeout_ms)
+    async def call(action: str, args: dict[str, object], timeout_ms: int) -> CallOutcome:
+        payload = {**args, "_actor": actor} if actor is not None else args
+        return await bound(action, payload, timeout_ms=timeout_ms)
 
     async def blocks() -> AsyncIterator[bytes]:
         try:

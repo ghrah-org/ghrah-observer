@@ -1,4 +1,7 @@
-import type { ObserverConnection, ObserverHost, ObserverTextFiles } from "./host-contract.ts";
+import type {
+  ObserverConnection, ObserverDesktopAppControl, ObserverDesktopContextItem,
+  ObserverHost, ObserverTextFiles, ObserverUser,
+} from "./host-contract.ts";
 
 /** 仅在视图内部使用，不把创建文件会话的工厂交给构件。 */
 export interface MountHost extends ObserverHost {
@@ -28,8 +31,33 @@ export function viewHost(base: MountHost, root = true) {
       }));
     },
   });
+  const session = base.session && Object.freeze({
+    get enabled() { return base.session!.enabled; },
+    get user() { return base.session!.user; },
+    subscribe(listener: (user: ObserverUser | null) => void) {
+      if (lifetime.aborted) return () => {};
+      return track(base.session!.subscribe(user => {
+        if (!lifetime.aborted) listener(user);
+      }));
+    },
+    lookupUser(username: string) { return base.session!.lookupUser(username); },
+  });
+  const desktop = base.desktop && Object.freeze({
+    registerApp(control: ObserverDesktopAppControl) {
+      if (lifetime.aborted) return () => {};
+      return track(base.desktop!.registerApp(control));
+    },
+    sendContext(item: ObserverDesktopContextItem) {
+      if (!lifetime.aborted) base.desktop!.sendContext(item);
+    },
+    openAssistant() {
+      if (!lifetime.aborted) base.desktop!.openAssistant();
+    },
+  });
   const host = Object.freeze<ObserverHost>({
     connection,
+    ...(session ? { session } : {}),
+    ...(desktop ? { desktop } : {}),
     contentId: base.contentId,
     files: root ? base.openFiles?.(lifetime) : undefined,
     setTabLabel: root && base.setTabLabel

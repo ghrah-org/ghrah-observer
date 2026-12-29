@@ -199,6 +199,7 @@ class Registrations:
             asset,
             routes,
             frozenset(descriptor.slots or ()),
+            descriptor.target,
         )
         committed = False
         try:

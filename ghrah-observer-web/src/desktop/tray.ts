@@ -1,3 +1,4 @@
+import type { VNode } from "vue";
 import { h, onMounted, onUnmounted, ref } from "vue";
 import { icon } from "./art.ts";
 import { language, t } from "./locale.ts";
@@ -41,16 +42,21 @@ export function useTray(actions: Actions, dismiss: () => void) {
     ]);
   }
 
-  function bar(entries: Entry[], title: string, connected: boolean, expanded: boolean, toggle: (e: MouseEvent) => void) {
+  function bar(
+    entries: Entry[], title: string, connected: boolean, expanded: boolean,
+    toggle: (e: MouseEvent) => void, userMenu?: VNode | null, assistantControl?: VNode | null,
+  ) {
     const running = entries.filter(item => item.app);
-    return h("header", { class: "obs-bar" }, [
+    return h("header", { class: "obs-bar", "aria-label": "桌面系统栏" }, [
       icon("logo"), h("strong", "Observer"), h("span", title),
       h("i", { class: { connected }, title: connected ? t.connected : t.offline }),
+      assistantControl ?? null,
       h("button", { "aria-label": t.tray, "aria-controls": "obs-tray",
         "aria-expanded": expanded, onClick: toggle },
       [icon("tray"), String(running.length)]),
       h("time", clock.value.toLocaleString(language, { month: "short", day: "numeric",
         hour: "2-digit", minute: "2-digit", hour12: false })),
+      userMenu ?? null,
       expanded && tray(running),
     ]);
   }
