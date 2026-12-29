@@ -6,7 +6,6 @@ const glyphs = {
   launcher: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   tray: "M3 14l3-9h12l3 9v5H3z M3 14h5l2 2h4l2-2h5",
   pin: "M9 4h10l-1 3-2 1-1 5 2 2H6l2-2 2-6z M11 15l-2 6",
-  sliders: "M4 7h5m6 0h5M4 17h9m6 0h1M12 4a3 3 0 1 0 .01 6A3 3 0 0 0 12 4M16 14a3 3 0 1 0 .01 6A3 3 0 0 0 16 14",
   close: "M6 6l12 12M6 18L18 6",
   minimize: "M5 17h14",
   newWindow: "M3 4h18v16H3z M3 8h18 M9 14h6 M12 11v6",

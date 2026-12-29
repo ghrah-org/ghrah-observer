@@ -54,11 +54,21 @@
   box-shadow: none;
 }
 .obs-bar > svg { width: 23px; height: 23px; }
-.obs-bar > span { padding-left: 12px; border-left: var(--edge); opacity: .85; }
+.obs-bar > .obs-current {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-left: 12px;
+  border-left: var(--edge);
+  min-width: 0;
+}
+.obs-current .obs-badge, .obs-tabs .obs-badge, .obs-hostbar .obs-badge { width: 19px; height: 19px; font-size: 11px; }
+.obs-current > span:last-child { opacity: .85; }
 .obs-bar > i { margin-left: auto; width: 7px; height: 7px; border-radius: 50%; background: #ffbb75; }
 .obs-bar > .connected { background: #72e7bf; box-shadow: 0 0 10px #72e7bf77; }
 .obs-bar > time { font-variant-numeric: tabular-nums; }
-.obs-bar > span, .obs-shortcuts button > span:last-child, .obs-launcher button > span:last-child,
+.obs-tabs > button > span:last-child, .obs-hostbar > button > span:last-child,
+.obs-current > span:last-child, .obs-shortcuts button > span:last-child, .obs-launcher button > span:last-child,
 .obs-tray button > span:last-child, .obs-title strong {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -84,9 +94,9 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 1em;
-  height: 1em;
-  font-size: 46px;
+  width: 46px;
+  height: 46px;
+  font-size: 26px;
   font-weight: 650;
   border-radius: 25%;
   background: linear-gradient(150deg, hsl(var(--hue) 78% 68%), hsl(calc(var(--hue) + 34) 66% 40%));
@@ -95,10 +105,9 @@
   text-shadow: 0 1px 2px #15355542;
   line-height: 1;
 }
-.obs-badge:not(.grid, .settings) { font-size: 26px; width: 46px; height: 46px; }
-.obs-badge.settings { background: linear-gradient(150deg, #a8bed5, #425878); }
 .obs-badge.grid { background: linear-gradient(145deg, #fffef8, #c0d7e6); color: #153655; }
-.obs-badge svg { width: 60%; height: 60%; }
+.obs-badge svg { width: 86%; height: 86%; filter: drop-shadow(0 1px 1px #12243d26); }
+.obs-badge.grid svg { width: 60%; height: 60%; filter: none; }
 /* 启动器以 Dock 的实际高度为基准。浮层空白处不截获应用底边的操作。 */
 .obs-shelf {
   position: relative;
@@ -264,7 +273,7 @@
   #app > .obs-desktop.compact { --tile: 30px; --dock-gap: 4px; }
   .obs-bar { padding: 0 8px; gap: 4px; }
   .obs-bar > time { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .obs-bar > span { display: none; }
+  .obs-bar > .obs-current { display: none; }
   .obs-notice { width: 84vw; }
 }
 .obs-launcher > div > div { position: relative; min-width: 0; }

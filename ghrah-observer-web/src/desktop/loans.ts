@@ -1,5 +1,7 @@
 import { h, shallowReactive, watch } from "vue";
 import type { ObserverOffer } from "../host-contract.ts";
+import { badge } from "./badge.ts";
+import type { Entry } from "./entries.ts";
 import { t } from "./locale.ts";
 import type { useSession } from "./session.ts";
 import type { Content, DesktopWindow, Loan } from "./topology.ts";
@@ -62,14 +64,15 @@ export function useLoans(session: Pick<ReturnType<typeof useSession>, "snapshot"
       destination: { parent: win.id, slot: "guest" }, expectedOccupant: null });
   }
 
-  function toolbar(win: DesktopWindow) {
+  function toolbar(win: DesktopWindow, entries: readonly Entry[]) {
     const loan = win.guest;
     const disabled = !session.writable.value;
     if (loan) {
+      const source = entries.find(item => item.app?.contents.some(tab => tab.id === loan.surface));
       return h("button", {
         "aria-label": t.return, disabled,
         onClick: () => session.send({ action: "return", target: loan.surface, binding: loan.binding }),
-      }, t.return + " · " + (recipient(loan)?.title ?? t.guest));
+      }, [source && badge(source), h("span", t.return + " · " + (recipient(loan)?.title ?? t.guest))]);
     }
     const snapshot = session.snapshot.value;
     const options = snapshot?.apps.flatMap(app => app.entry === win.entry || !snapshot.lenders.includes(app.entry) ? [] :

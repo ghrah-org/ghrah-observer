@@ -125,3 +125,29 @@ test.describe("窄屏触控", () => {
     expect(await page.locator(".obs-window").boundingBox()).toEqual({ x: 0, y: 36, width: 390, height: 808 });
   });
 });
+
+test("快捷方式、启动器、Dock、窗口、顶栏和托盘共享图标并保留按钮名称", async ({ page, desktop }) => {
+  await page.goto(desktop);
+  const dock = page.locator("#obs-dock");
+  const button = { name: "桌面设置", exact: true };
+  const tile = dock.getByRole("button", button).locator(".obs-badge");
+  await expect(tile.locator("svg")).toBeVisible();
+  const art = await tile.innerHTML();
+  await expect(dock.getByRole("button", { name: "Gui" }).locator(".obs-badge")).toHaveText("G");
+  await dock.getByRole("button", { name: "程序启动器" }).click();
+  for (const selector of [".obs-shortcuts", "#obs-launcher"]) {
+    const badge = page.locator(selector).getByRole("button", button).locator(".obs-badge");
+    expect(await badge.innerHTML()).toBe(art);
+  }
+  await page.locator("#obs-launcher").getByRole("button", button).click();
+  await expect(page.locator(".obs-title")).toBeVisible();
+  await page.getByRole("button", { name: "应用程序托盘" }).click();
+  for (const [selector, size] of [[".obs-title", 21], [".obs-current", 19], ["#obs-tray", 34]] as const) {
+    const badge = page.locator(selector + " .obs-badge");
+    await expect(badge).toHaveCSS("width", size + "px");
+    expect(await badge.innerHTML()).toBe(art);
+  }
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "最小化" }).click();
+  await expect(page.locator(".obs-current .obs-badge")).toHaveCount(0);
+});
