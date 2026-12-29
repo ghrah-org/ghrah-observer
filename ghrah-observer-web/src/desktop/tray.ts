@@ -1,4 +1,5 @@
 import { h, onMounted, onUnmounted, ref, type VNode } from "vue";
+import { useWindowChrome } from "./chrome.ts";
 import { icon } from "./art.ts";
 import { language, t } from "./locale.ts";
 import type { Entry, Actions } from "./entries.ts";
@@ -12,6 +13,7 @@ function state(item: Entry) {
 }
 
 export function useTray(actions: Actions, dismiss: () => void) {
+  const chrome = useWindowChrome();
   const clock = ref(new Date());
   let timer: number;
   onMounted(() => {
@@ -43,7 +45,7 @@ export function useTray(actions: Actions, dismiss: () => void) {
 
   function bar(entries: Entry[], title: string, connected: boolean, expanded: boolean, toggle: (e: MouseEvent) => void, dockButton: VNode | null) {
     const running = entries.filter(item => item.app);
-    return h("header", { class: "obs-bar" }, [
+    return h("header", { ...chrome.attrs(), class: "obs-bar", "aria-label": language === "en" ? "Desktop bar" : "桌面系统栏" }, [
       icon("logo"), h("strong", "Observer"), h("span", title),
       h("i", { class: { connected }, title: connected ? t.connected : t.offline }),
       dockButton,
@@ -52,6 +54,7 @@ export function useTray(actions: Actions, dismiss: () => void) {
       [icon("tray"), String(running.length)]),
       h("time", clock.value.toLocaleString(language, { month: "short", day: "numeric",
         hour: "2-digit", minute: "2-digit", hour12: false })),
+      chrome.buttons(),
       expanded && tray(running),
     ]);
   }

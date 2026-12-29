@@ -25,6 +25,7 @@ pub fn authorize(window: &WebviewWindow, desktop: &Url) -> std::result::Result<(
                 .window("main")
                 .local(false)
                 .remote(desktop.origin().ascii_serialization())
+                .permission("desktop-window")
                 .permission("editor-documents")
                 .permission("directory-picker"),
         )
@@ -38,7 +39,7 @@ pub struct Document {
 
 pub type Documents = Arc<Mutex<HashMap<String, Document>>>;
 
-fn access(window: &WebviewWindow, state: &Shared) -> Result<Documents> {
+pub(crate) fn access(window: &WebviewWindow, state: &Shared) -> Result<Documents> {
     let url = window.url().map_err(|_| "expired")?;
     let state = state.lock().unwrap();
     if window.label() != "main"
