@@ -199,19 +199,36 @@ def install(state: Path, base: Path | None = None) -> dict:
     return status
 
 
+def _check_observer_port(state: Path) -> None:
+    """首启还没有上一次监听记录，从当前安装代读取端口。"""
+    from ghrah_toolchain.process import port_in_use
+
+    plan = state / "instances" / INSTANCE / "current/runtime-plan.json"
+    port = json.loads(plan.read_bytes())["services"]["observer"]["settings"]["port"]
+    if type(port) is not int or not 0 < port <= 65535:
+        raise ValueError("当前安装代的 Observer 端口无效")
+    if port_in_use("127.0.0.1", port):
+        raise ValueError(f"Observer 端口 {port} 已被占用。请确认并停止原实例后重新打开桌面。")
+
+
 def connect(state: Path) -> dict:
     """按当前安装代启动或连接，返回原始实时回执供宿主核验。"""
     status = _cli(state, "status")
     generation = _generation(status)
     phase = status["data"]["state"]
-    if phase == "stopped" or (os.name == "nt" and phase == "failed"):
+    if phase == "stopped" or (phase == "failed" and (os.name == "nt" or sys.platform == "darwin")):
         require_inactive(state, status)
+        if sys.platform == "darwin":
+            _check_observer_port(state)
         status = _cli(state, "start", "--version", generation)
     deadline = time.monotonic() + 90
     while time.monotonic() < deadline:
         data = status["data"]
-        if data["state"] not in {"running", "starting"} or data["generation"] != generation:
-            raise ValueError("实例未能启动或已换代，请查看实例日志")
+        if data.get("generation") != generation:
+            raise ValueError("等待连接时安装代已改变")
+        if data["state"] not in {"running", "starting"}:
+            logs = state / "instances" / INSTANCE / "logs"
+            raise ValueError(f"实例启动失败（{data['state']}），请检查实例日志目录 {logs}")
         if data.get("init", {}).get("live") and data.get("addresses", {}).get("observer"):
             if _generation(status) != generation:
                 raise ValueError("等待连接时安装代已改变")

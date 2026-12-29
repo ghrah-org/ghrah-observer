@@ -200,6 +200,7 @@ def test_incomplete_installation_and_timeout_never_install(tmp_path, monkeypatch
 
 
 def test_open_reuses_active_generation(tmp_path, monkeypatch):
+    monkeypatch.setattr(runtime, "_check_observer_port", Mock())
     start = _status("starting")
     start["data"].pop("init")
     cli = Mock(side_effect=[_status("stopped"), start, _status(), _status()])
@@ -215,6 +216,7 @@ def test_open_reuses_active_generation(tmp_path, monkeypatch):
 
 
 def test_reject_replaced_instance(tmp_path, monkeypatch):
+    monkeypatch.setattr(runtime, "_check_observer_port", Mock())
     cli = Mock(side_effect=[_status("stopped"), _status(generation="replaced")])
     monkeypatch.setattr(runtime, "_cli", cli)
     with pytest.raises(ValueError):
@@ -375,3 +377,34 @@ def test_windows_rejects_different_install_path_before_update(tmp_path, monkeypa
     with pytest.raises(ValueError, match="原目录"):
         runtime.preview(tmp_path, tmp_path / "other")
     assert cli.call_args_list == [call(tmp_path, "status")]
+
+
+@pytest.mark.parametrize("phase", ["failed", "stopped"])
+def test_macos_checks_port_and_retries_same_generation(tmp_path, monkeypatch, phase):
+    monkeypatch.setattr(sys, "platform", "darwin")
+    plan = tmp_path / "instances/desktop/current/runtime-plan.json"
+    plan.parent.mkdir(parents=True)
+    plan.write_text(json.dumps({"services": {"observer": {"settings": {"port": 4912}}}}))
+    busy = Mock(side_effect=[True, False])
+    monkeypatch.setitem(sys.modules, "ghrah_toolchain.process", SimpleNamespace(port_in_use=busy))
+    guard = Mock()
+    monkeypatch.setattr(runtime, "require_inactive", guard)
+    cli = Mock(side_effect=[_status(phase), _status(phase), _status(), _status()])
+    monkeypatch.setattr(runtime, "_cli", cli)
+    with pytest.raises(ValueError, match="4912 已被占用"):
+        runtime.connect(tmp_path)
+    assert cli.call_args_list == [call(tmp_path, "status")]
+    assert runtime.connect(tmp_path) == runtime.connect(tmp_path) == _status()
+    assert busy.call_args_list == [call("127.0.0.1", 4912)] * 2
+    assert guard.call_args_list == [call(tmp_path, _status(phase))] * 2
+    assert cli.call_args_list[2] == call(tmp_path, "start", "--version", "current")
+
+
+def test_macos_failed_live_session_is_never_replaced(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys, "platform", "darwin")
+    cli = Mock(return_value=_status("failed"))
+    monkeypatch.setattr(runtime, "_cli", cli)
+    monkeypatch.setattr(runtime, "require_inactive", Mock(side_effect=ValueError("仍在运行")))
+    with pytest.raises(ValueError, match="仍在运行"):
+        runtime.connect(tmp_path)
+    cli.assert_called_once_with(tmp_path, "status")
