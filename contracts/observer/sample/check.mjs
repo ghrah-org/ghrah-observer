@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import demo, { application, minimumHost } from "./demo.js";
+import demo, { application, minimumHost, optionalEntries } from "./demo.js";
 
 const sample = JSON.parse(readFileSync(new URL("./publication.json", import.meta.url)));
 assert.equal(sample.host, minimumHost);
@@ -20,3 +20,14 @@ assert.equal(demo({ host: { ...host, hosting: true, quote: unavailable } }), "�
 for (const name of ["@ghrah/observer-web", "@ghrah/observer-web/host"]) {
   assert.throws(() => import.meta.resolve(name), { code: "ERR_PACKAGE_PATH_NOT_EXPORTED" });
 }
+
+assert.equal(optionalEntries(host).assistant, undefined);
+assert.equal(optionalEntries({ ...host, session: { enabled: false, user: null } }).user, undefined);
+let opened = 0;
+const entries = optionalEntries({
+  ...host, session: { enabled: true, user: { display_name: "测试用户" } },
+  desktop: { openAssistant() { opened++; } },
+});
+assert.equal(entries.user, "测试用户");
+entries.assistant();
+assert.equal(opened, 1);

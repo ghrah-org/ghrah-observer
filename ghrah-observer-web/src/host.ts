@@ -3,9 +3,12 @@ import type { ObserverConnection, ObserverHost } from "./host-contract.ts";
 import { decodeResponse, interrupted } from "./response.ts";
 
 /** 同源构件路由的统一浏览器入口。 */
-export function createHost(connection: ObserverConnection): ObserverHost {
+export function createHost(connection: ObserverConnection,
+  { session, desktop }: Pick<ObserverHost, "session" | "desktop"> = {}): ObserverHost {
   return Object.freeze<ObserverHost>({
     connection,
+    ...(session && { session }),
+    ...(desktop && { desktop }),
     async request(path, method = "GET", { body, signal } = {}) {
       if (signal?.aborted) throw interrupted(signal);
       const url = businessPath(path, method, false, body !== undefined);

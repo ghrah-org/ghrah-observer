@@ -9,3 +9,10 @@ export const minimumHost = application.minimumHost;
 export default function Demo({ host }: { host: ObserverHost }): string {
   return host.hosting && host.quote ? "可引用选区" : "只读预览";
 }
+
+export function optionalEntries(host: ObserverHost) {
+  return {
+    user: host.session?.enabled ? host.session.user?.display_name : undefined,
+    assistant: host.desktop ? () => host.desktop?.openAssistant() : undefined,
+  };
+}

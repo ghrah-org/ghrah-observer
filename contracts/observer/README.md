@@ -5,7 +5,7 @@
 | 制品 | 使用入口 | 最低接口与依赖 |
 | --- | --- | --- |
 | `ghrah-observer-client==0.1.0` | `from ghrah_observer_client import publish_ui` | `ghrah.observer.registry/v1` 受管登记，Python 3.15，`ghrah-kernel==0.1.0a0` |
-| `@ghrah/observer-web@0.3.0` | `import type { ObserverHost } from "@ghrah/observer-web/host"` | `ObserverHostVersion = 1`，TypeScript 严格模式和 DOM 类型，样本锁定 TypeScript 5.9.3 |
+| `@ghrah/observer-web@0.4.0` | `import type { ObserverHost } from "@ghrah/observer-web/host"` | `ObserverHostVersion = 1`，TypeScript 严格模式和 DOM 类型，样本锁定 TypeScript 5.9.3 |
 
 ## 构建和验收
 
@@ -94,3 +94,13 @@ Observer 后端修订 10 和桌面壳修订 7 配套后，可在 `[settings.obse
 静态桌面应用由发行组合把 Web 资源目录投影到 `/desktop_modules/<组件名>`。该目录的 `application.json` 声明组件名、单个 JavaScript 入口和应用要求。可选字段 `titleEn` 提供英文标题。后端只为明确选入的模块建立带文件摘要的同源地址。它没有服务路由，不接受服务接管，也不出现在普通页目录。无应用的组合仍能使用桌面设置。旧根构件沿用标签和借还许可。
 
 桌面快照的 `applications` 按精确发布给出标题、标签和文件许可，借出、接纳仍由 `lenders` 和 `hosts` 列出。请配套切换后端与壳，旧快照中的 `editor` 入口已移除。
+
+## 可选桌面与会话接口
+
+宿主类型归档 0.4.0 保持接口版本 1。桌面壳从修订 10 起可向根应用传递可选提供方。普通页面、旧壳和未配置的桌面允许两个字段均缺省。应用按实际挂载判断入口，不能仅凭归档版本或原生宿主存在推断能力。
+
+- `host.desktop` 可登记当前应用动作、把用户选择的素材送入草稿或打开助手。只有已接入提供方的宿主才传入。动作描述不构成执行授权，不允许以应用自报的来源字段决定权限。
+- `host.session` 提供只读账号、变动订阅和用户摘要查询。未启用时用户为空。登录凭据、账号管理和权限判定不交给应用。
+- 根应用撤回时宿主清理动作登记和订阅，忽略迟到的用户查询结果。子挂载不自动继承这两个接口。目录选择维持独立授权。
+
+当前随包桌面未启用账号或助手提供方。随 SDK 交付的样本分别演示缺省、未登录和提供方可用的挂载。

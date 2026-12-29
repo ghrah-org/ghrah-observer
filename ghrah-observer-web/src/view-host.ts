@@ -1,4 +1,4 @@
-import type { ObserverConnection, ObserverHost, ObserverTextFiles } from "./host-contract.ts";
+import type { ObserverConnection, ObserverDesktopBridge, ObserverHost, ObserverSession, ObserverTextFiles } from "./host-contract.ts";
 
 /** 仅在视图内部使用，不把创建文件会话的工厂交给构件。 */
 export interface MountHost extends ObserverHost {
@@ -28,7 +28,42 @@ export function viewHost(base: MountHost, root = true) {
       }));
     },
   });
+  // 提供方由壳在挂载时传入。子构件不继承根应用的账号或桌面能力。
+  const account = root && base.session;
+  const session = account && Object.freeze<ObserverSession>({
+    get enabled() { return !lifetime.aborted && account.enabled; },
+    get user() { return this.enabled ? account.user : null; },
+    subscribe(listener) {
+      if (lifetime.aborted) return () => {};
+      return track(account.subscribe(user => {
+        if (!lifetime.aborted) listener(account.enabled ? user : null);
+      }));
+    },
+    async lookupUser(username) {
+      if (lifetime.aborted || !account.enabled) return null;
+      const user = await account.lookupUser(username);
+      return !lifetime.aborted && account.enabled ? user : null;
+    },
+  });
+  const bridge = root && base.desktop;
+  const desktop = bridge && Object.freeze<ObserverDesktopBridge>({
+    registerApp(control) {
+      if (lifetime.aborted) return () => {};
+      let live = true;
+      const release = bridge.registerApp({
+        appId: control.appId, title: control.title, actions: control.actions,
+        getState: () => live && !lifetime.aborted ? control.getState() : {},
+        invoke: (action, args) => live && !lifetime.aborted
+          ? control.invoke(action, args) : { ok: false, summary: "应用已撤回" },
+      });
+      return track(() => { live = false; release(); });
+    },
+    sendContext(item) { if (!lifetime.aborted) bridge.sendContext(item); },
+    openAssistant() { if (!lifetime.aborted) bridge.openAssistant(); },
+  });
   const host = Object.freeze<ObserverHost>({
+    ...(session && { session }),
+    ...(desktop && { desktop }),
     connection,
     contentId: base.contentId,
     pickDirectory: root && base.pickDirectory ? async () => {
