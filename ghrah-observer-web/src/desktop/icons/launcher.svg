@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36">
+  <defs>
+    <linearGradient id="dots" gradientUnits="userSpaceOnUse" x1="6" y1="3" x2="23" y2="34">
+      <stop stop-color="#edffff"/>
+      <stop offset=".5" stop-color="#70e1ff"/>
+      <stop offset="1" stop-color="#8494ff"/>
+    </linearGradient>
+    <linearGradient id="spark" x2=".3" y2="1">
+      <stop stop-color="#fff8ac"/>
+      <stop offset="1" stop-color="#ffa635"/>
+    </linearGradient>
+  </defs>
+  <g fill="url(#dots)">
+    <circle cx="6" cy="7" r="4"/>
+    <circle cx="17.5" cy="7" r="4"/>
+    <circle cx="6" cy="18.5" r="4"/>
+    <circle cx="17.5" cy="18.5" r="4"/>
+    <circle cx="29" cy="18.5" r="4"/>
+    <circle cx="6" cy="30" r="4"/>
+    <circle cx="17.5" cy="30" r="4"/>
+    <circle cx="29" cy="30" r="4"/>
+  </g>
+  <path fill="url(#spark)" d="M28 1Q29-1 30 1Q31 5 35 6Q37 7 35 8Q31 9 30 13Q29 15 28 13Q27 9 23 8Q21 7 23 6Q27 5 28 1"/>
+</svg>

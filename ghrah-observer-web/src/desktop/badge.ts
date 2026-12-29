@@ -22,16 +22,7 @@ const PackageIcon = defineComponent((props: { item: Entry }) => {
 
 export function badge(item: Entry) {
   if (item.key === preferences) {
-    // 桌面设置随壳交付。
-    return h("span", { class: "obs-badge settings", "aria-hidden": "true" }, [
-      h("svg", { viewBox: "0 0 40 40", fill: "white" }, [
-        h("path", { d: "M14 34H26M20 29V34", stroke: "white", "stroke-width": 3, "stroke-linecap": "round" }),
-        h("rect", { x: 4, y: 6, width: 32, height: 24, rx: 4 }),
-        h("path", { d: "M7 10Q7 9 8 9H32Q33 9 33 10V26H7Z", fill: "#83dbfb" }),
-        h("path", { d: "M7 24L15 15 24 26H7Z", fill: "#377bd9" }),
-        h("path", { d: "M15 26L26 13 33 21V26Z", fill: "#3852b6" }),
-      ]),
-    ]);
+    return h("span", { class: "obs-badge settings", "aria-hidden": "true" });
   }
   return item.icon ? h(PackageIcon, { key: item.key, item }) : fallback(item);
 }

@@ -3,7 +3,6 @@ import { h } from "vue";
 const glyphs = {
   menu: "M4 6h16M4 12h16M4 18h16",
   dock: "M4 3h16a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM7 16h10",
-  launcher: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   tray: "M3 14l3-9h12l3 9v5H3z M3 14h5l2 2h4l2-2h5",
   pin: "M9 4h10l-1 3-2 1-1 5 2 2H6l2-2 2-6z M11 15l-2 6",
   close: "M6 6l12 12M6 18L18 6",

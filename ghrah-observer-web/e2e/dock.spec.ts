@@ -131,15 +131,18 @@ test("快捷方式、启动器、Dock、窗口、顶栏和托盘共享图标并�
   const dock = page.locator("#obs-dock");
   const button = { name: "桌面设置", exact: true };
   const tile = dock.getByRole("button", button).locator(".obs-badge");
-  await expect(tile.locator("svg")).toBeVisible();
-  const art = await tile.innerHTML();
+  const art = await tile.evaluate(el => getComputedStyle(el).backgroundImage);
+  expect(art).toContain("data:image/svg+xml");
+  const grid = dock.getByRole("button", { name: "程序启动器" }).locator(".obs-badge");
+  await expect(grid).toHaveCSS("background-image", /data:image\/svg\+xml/);
+  await expect(grid).not.toHaveCSS("background-image", art);
   const image = dock.getByRole("button", { name: "Gui" }).locator(".obs-badge img");
   await expect(image).toHaveAttribute("src", /^\/observer\/desktop\/icons\/[a-f0-9]{32}$/);
   await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
   await dock.getByRole("button", { name: "程序启动器" }).click();
   for (const selector of [".obs-shortcuts", "#obs-launcher"]) {
     const badge = page.locator(selector).getByRole("button", button).locator(".obs-badge");
-    expect(await badge.innerHTML()).toBe(art);
+    await expect(badge).toHaveCSS("background-image", art);
   }
   await page.locator("#obs-launcher").getByRole("button", button).click();
   await expect(page.locator(".obs-title")).toBeVisible();
@@ -147,7 +150,7 @@ test("快捷方式、启动器、Dock、窗口、顶栏和托盘共享图标并�
   for (const [selector, size] of [[".obs-title", 21], [".obs-current", 19], ["#obs-tray", 34]] as const) {
     const badge = page.locator(selector + " .obs-badge");
     await expect(badge).toHaveCSS("width", size + "px");
-    expect(await badge.innerHTML()).toBe(art);
+    await expect(badge).toHaveCSS("background-image", art);
   }
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "最小化" }).click();
