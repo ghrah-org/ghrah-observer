@@ -5,7 +5,9 @@
 | 包 | 版本和修订 | 直接依赖 | 安装内容 |
 | --- | --- | --- | --- |
 | [ghrah-observer-backend](../../../ghrah-observer-backend/ghrah/recipe.toml) | 0.1.0-alpha.0 / 12 | ghrah-kernel 0.1.0-alpha.0，最低修订 4 | wheel 0.1.0a0、[服务声明](../../../ghrah-observer-backend/observer.toml) |
-| [ghrah-observer](../../../ghrah/observer-web.toml) | 0.3.0-alpha.0 / 17 | ghrah-observer-backend 0.1.0-alpha.0，最低修订 12 | `shell` 导出四个基础文件、六对壁纸与缩略图、清单及许可，`style` 导出 theme.css 和 tokens.json |
+| [ghrah-observer](../../../ghrah/observer-web.toml) | 0.3.0-alpha.0 / 18 | ghrah-observer-backend 0.1.0-alpha.0，最低修订 12 | `shell` 导出四个基础文件、六对壁纸与缩略图、清单及许可，`style` 导出 theme.css 和 tokens.json |
+
+壳修订 18 在「我的壁纸」中增加个人照片。选择不超过 25 MiB 和 6000 万像素的静态 JPEG、PNG 或 WebP，预览后点「设为壁纸」才会保存。相同文件改名后再次导入会复用已有副本。移除当前照片会回到默认图，不会删除原件。个人图库不经过后端，也不会给应用或 Agent 授予文件权限。浏览器按当前配置和同源地址保存，清除站点数据或关闭隐私窗口会移除图库。同源页面共享这一存储范围。原生图库需使用宿主 0.3.0-alpha.6。
 
 壳修订 17 在桌面设置中提供六张离线壁纸，首次使用显示蓝境，已有背景选择继续有效。每张图可分别选择铺满或完整显示。恢复默认不会重置 Dock。后端修订 12 仅按发行清单提供内置图片、来源和许可。浏览器在同源 IndexedDB 中保存选择，原生桌面使用[宿主 0.3.0-alpha.6](../../../ghrah-observer-tauri/README.md#桌面偏好)的实例存储。旧宿主只在当前页面切换背景。
 
