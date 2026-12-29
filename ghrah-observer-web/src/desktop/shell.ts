@@ -13,7 +13,7 @@ import type { ObserverOffer } from "../host-contract.ts";
 import { activeNodes } from "./protocol.ts";
 import { waiting } from "./native.ts";
 import { useSession } from "./session.ts";
-import { useWindows } from "./windows.ts";
+import { geometry, useWindows } from "./windows.ts";
 import { useTabs } from "./tabs.ts";
 
 type Session = ReturnType<typeof useSession>;
@@ -139,6 +139,8 @@ export const Desktop = defineComponent({
         settings.background.value,
         controls.bar(list, active?.title ?? t.desktop, connected),
         h("div", { class: "obs-stage", ref: wm.stage }, [
+          wm.preview.value && h("div", { class: "obs-snap-preview", "aria-hidden": true,
+            style: geometry(wm.preview.value) }),
           settings.shortcuts.value && h("nav", { class: "obs-shortcuts", "aria-label": t.shortcuts },
             list.map(controls.shortcut)),
           h("div", { id: "obs-parked", hidden: true, inert: true }),
