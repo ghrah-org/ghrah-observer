@@ -45,6 +45,105 @@ export function useWindows(windows: Readonly<Ref<readonly WindowRef[]>>) {
     const frame = frames.get(id);
     if (frame) frame.maximized = !frame.maximized;
   }
+  function setMaximized(id: string, value: boolean) {
+    const frame = frames.get(id);
+    if (frame) {
+      frame.minimized = false;
+      frame.maximized = value;
+      frame.z = ++layer;
+    }
+  }
+  function arrange(ids: readonly string[], layout: "side-by-side" | "focus-split" | "grid" | "cascade") {
+    const list = ids.map(id => frames.get(id)).filter((item): item is Layout => !!item);
+    if (!list.length) return [];
+    const stageW = Math.max(480, stage.value?.clientWidth ?? window.innerWidth);
+    const stageH = Math.max(320, stage.value?.clientHeight ?? window.innerHeight);
+    const pad = 12;
+    const gap = 10;
+    const availW = Math.max(360, stageW - pad * 2);
+    const availH = Math.max(240, stageH - pad * 2);
+    const previous = list.map(frame => ({
+      id: frame.id, minimized: frame.minimized, maximized: frame.maximized,
+      left: frame.left, top: frame.top, width: frame.width, height: frame.height,
+    }));
+    if (layout === "cascade") {
+      const w = Math.min(920, Math.max(420, availW * 0.72));
+      const h = Math.min(680, Math.max(300, availH * 0.78));
+      list.forEach((frame, idx) => {
+        frame.minimized = false;
+        frame.maximized = false;
+        frame.width = w;
+        frame.height = h;
+        frame.left = Math.min(pad + idx * 36, Math.max(pad, stageW - w - pad));
+        frame.top = Math.min(pad + idx * 28, Math.max(pad, stageH - h - pad));
+        frame.z = ++layer;
+      });
+    } else if (layout === "grid" && list.length > 2) {
+      const cols = Math.ceil(Math.sqrt(list.length));
+      const rows = Math.ceil(list.length / cols);
+      const cellW = Math.max(320, Math.floor((availW - gap * (cols - 1)) / cols));
+      const cellH = Math.max(220, Math.floor((availH - gap * (rows - 1)) / rows));
+      list.forEach((frame, idx) => {
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+        frame.minimized = false;
+        frame.maximized = false;
+        frame.width = cellW;
+        frame.height = cellH;
+        frame.left = pad + col * (cellW + gap);
+        frame.top = pad + row * (cellH + gap);
+        frame.z = ++layer;
+      });
+    } else if (layout === "focus-split" && list.length >= 2) {
+      const mainW = Math.max(360, Math.floor((availW - gap) * 0.6));
+      const sideW = Math.max(320, availW - gap - mainW);
+      const [first, ...rest] = list;
+      first!.minimized = false;
+      first!.maximized = false;
+      first!.left = pad;
+      first!.top = pad;
+      first!.width = mainW;
+      first!.height = availH;
+      first!.z = ++layer;
+      const sideH = Math.max(200, Math.floor((availH - gap * (rest.length - 1)) / rest.length));
+      rest.forEach((frame, idx) => {
+        frame.minimized = false;
+        frame.maximized = false;
+        frame.left = pad + mainW + gap;
+        frame.top = pad + idx * (sideH + gap);
+        frame.width = sideW;
+        frame.height = sideH;
+        frame.z = ++layer;
+      });
+    } else {
+      const count = list.length;
+      const cellW = Math.max(320, Math.floor((availW - gap * (count - 1)) / count));
+      list.forEach((frame, idx) => {
+        frame.minimized = false;
+        frame.maximized = false;
+        frame.width = cellW;
+        frame.height = availH;
+        frame.left = pad + idx * (cellW + gap);
+        frame.top = pad;
+        frame.z = ++layer;
+      });
+    }
+    return previous;
+  }
+  function restoreFrames(snapshots: readonly {
+    id: string; minimized: boolean; maximized: boolean; left: number; top: number; width: number; height: number;
+  }[]) {
+    for (const snap of snapshots) {
+      const frame = frames.get(snap.id);
+      if (!frame) continue;
+      frame.minimized = snap.minimized;
+      frame.maximized = snap.maximized;
+      frame.left = snap.left;
+      frame.top = snap.top;
+      frame.width = snap.width;
+      frame.height = snap.height;
+    }
+  }
   function gesture(event: PointerEvent, id: string, resize = false) {
     const frame = frames.get(id);
     if (frame) capture(event, frame, resize);
@@ -70,7 +169,7 @@ export function useWindows(windows: Readonly<Ref<readonly WindowRef[]>>) {
 
   const visible = readonly(frames);
   return { lookup: (id: string) => visible.get(id), stage, front: computed(() => front.value?.id),
-    raise, focus, minimize, maximize, gesture };
+    raise, focus, minimize, maximize, setMaximized, arrange, restoreFrames, gesture };
 }
 
 export function geometry(frame: Frame) {

@@ -1,3 +1,4 @@
+import type { VNode } from "vue";
 import { onMounted, onUnmounted, ref } from "vue";
 import type { Actions, Entry } from "./entries.ts";
 import { useLauncher } from "./launcher.ts";
@@ -37,8 +38,10 @@ export function useControls(actions: Actions) {
     document.removeEventListener("keydown", escape);
   });
   return {
-    bar: (items: Entry[], title: string, online: boolean) =>
-      bar(items, title, online, panel.value === "tray", e => toggle("tray", e)),
+    bar: (
+      items: Entry[], title: string, online: boolean,
+      userMenu?: VNode | null, assistantControl?: VNode | null,
+    ) => bar(items, title, online, panel.value === "tray", e => toggle("tray", e), userMenu, assistantControl),
     launcher: (items: Entry[]) => panel.value === "launcher" ? launcher.render(items) : null,
     dock: (items: Entry[], front?: string) => dock(items.filter(launcher.pinned), actions, front,
       panel.value === "launcher", e => toggle("launcher", e)),

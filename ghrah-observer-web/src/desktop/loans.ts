@@ -92,5 +92,22 @@ export function useLoans(session: Pick<ReturnType<typeof useSession>, "snapshot"
         value.title + " · " + t.tab + " " + tab.number)),
     ]);
   }
-  return { offer, recipient, quote, lend, toolbar };
+  function firstOffer(componentQuery?: string) {
+    const snapshot = session.snapshot.value;
+    if (!snapshot) return undefined;
+    const needle = componentQuery?.trim().toLowerCase() ?? "";
+    const byPub = new Map(snapshot.nodes.map((node) => [node.publication, node]));
+    for (const app of snapshot.apps) {
+      if (!snapshot.lenders.includes(app.entry)) continue;
+      const node = byPub.get(app.entry);
+      if (needle && node && !node.component.toLowerCase().includes(needle)) continue;
+      for (const tab of app.contents) {
+        const value = offers.get(tab.id)?.value;
+        if (value && tab.source?.slot === "tabs") return { tab, value };
+      }
+    }
+    return undefined;
+  }
+
+  return { offer, recipient, quote, lend, firstOffer, toolbar };
 }

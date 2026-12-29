@@ -39,7 +39,7 @@ function titlebar(item: Entry, frame: Frame, wm: Windows, send: Send, writable: 
 
 /** 外框以窗口为键，内容由桌面保管，关闭或合并外框不会卸载内容。 */
 export function application(item: Entry, win: DesktopWindow, wm: Windows, selected: Map<string, string>,
-  send: Send, writable: boolean, loanControl: VNode | null, labels: ReadonlyMap<string, string>) {
+  send: Send, writable: boolean, loanControl: VNode | null, labels: ReadonlyMap<string, string>, highlighted = false) {
   const frame = wm.lookup(win.id);
   if (!frame) return null;
   const hidden = frame.minimized;
@@ -57,7 +57,7 @@ export function application(item: Entry, win: DesktopWindow, wm: Windows, select
   ]) : null;
   return h("section", {
     key: win.id, class: ["obs-window", {
-      maximized: frame.maximized, front: frame.id === wm.front.value, "has-hostbar": !!hostbar,
+      maximized: frame.maximized, front: frame.id === wm.front.value, "has-hostbar": !!hostbar, "is-agent-target": highlighted,
     }],
     "aria-label": native?.title || item.title, hidden, inert: hidden, tabindex: -1,
     style: geometry(frame), "data-window": frame.id,

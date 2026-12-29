@@ -10,6 +10,9 @@ from secrets import token_hex
 
 from aiohttp import WSMsgType, web
 
+from ..auth import AuthStore
+from ..auth_routes import require_session
+
 
 @dataclass(frozen=True, slots=True)
 class Input:
@@ -162,10 +165,15 @@ class Displays:
         self._channels.pop(channel.token, None)
         channel.close()
 
-    async def serve(self, request: web.Request) -> web.WebSocketResponse:
-        """同源校验后通过首包绑定，避免凭据写入 URL 和请求日志。"""
+    async def serve(
+        self, request: web.Request, *, auth: AuthStore | None = None
+    ) -> web.StreamResponse:
+        """同源校验与桌面会话校验后通过首包绑定，避免凭据写入 URL 和请求日志。"""
         if request.headers.get("Origin") != f"{request.scheme}://{request.host}":
             raise web.HTTPForbidden()
+        _, failure = require_session(auth, request)
+        if failure is not None:
+            return failure
         ws = web.WebSocketResponse(heartbeat=20, max_msg_size=256, compress=False)
         await ws.prepare(request)
         try:
