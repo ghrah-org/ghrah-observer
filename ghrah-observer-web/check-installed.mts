@@ -60,7 +60,7 @@ async function check(url: string) {
     await expect(settings).toBeVisible();
     await expect(settings.locator(".obs-tabs")).toHaveCount(0);
     await expect(button("文本编辑器")).toHaveCount(installedEditor ? 1 : 0);
-    if (!empty) await expect(button("Subject")).toBeEnabled();
+    if (!empty) await expect(button("Agent")).toBeEnabled();
     if (installedEditor) {
       await page.evaluate(() => {
         Object.assign(window, { showOpenFilePicker: undefined, showSaveFilePicker: undefined });

@@ -71,7 +71,9 @@ class Applications:
                 capabilities.add("offer")
             if key in hosts:
                 capabilities.add("quote")
-            result.append(Application(node.publication, key.capitalize(), frozenset(capabilities)))
+            # Agent 沿用 subject 的发布身份，普通页和桌面共用同一入口。
+            title = "Agent" if key == "subject" else key.capitalize()
+            result.append(Application(node.publication, title, frozenset(capabilities)))
         return tuple(result)
 
 

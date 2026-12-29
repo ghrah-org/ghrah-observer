@@ -29,7 +29,7 @@ async function withDesktop(page: Page, fixture: "chat" | "project", run: (runtim
     const runtime = await start(manifest, join(directory, "control.sock"));
     try {
       await page.goto(runtime.url + "/desktop");
-      await expect(dock(page, "Subject")).toBeEnabled();
+      await expect(dock(page, "Agent")).toBeEnabled();
       await run(runtime);
       expect(errors).toEqual([]);
     } finally {
@@ -54,14 +54,14 @@ test("双宿主独立，关窗保留 Project Room 草稿，确认退出只释放
     })).toBeOK();
     const other = await context.newPage();
     await other.goto(url + "/desktop");
-    await dock(other, "Subject").click();
+    await dock(other, "Agent").click();
     await expect(other.locator(".subject-project")).toBeVisible();
     await dock(page, "程序启动器").click();
     await page.screenshot({ path: test.info().outputPath("launcher.png") });
     const search = page.getByRole("textbox", { name: "搜索应用" });
     await expect(search).toBeFocused();
-    await page.getByRole("button", { name: "从 Dock 取消固定 Subject" }).click();
-    await expect(dock(page, "Subject")).toHaveCount(0);
+    await page.getByRole("button", { name: "从 Dock 取消固定 Agent" }).click();
+    await expect(dock(page, "Agent")).toHaveCount(0);
     await search.focus();
     await search.fill("project");
     await search.press("Enter");
@@ -69,11 +69,11 @@ test("双宿主独立，关窗保留 Project Room 草稿，确认退出只释放
     await page.locator(".room-list-row").filter({ hasText: "桌面房间" }).click();
     const editor = page.getByLabel("消息", { exact: true });
     await editor.fill("关窗后继续写");
-    const win = page.locator('.obs-window[aria-label="Subject"]');
+    const win = page.locator('.obs-window[aria-label="Agent"]');
     const first = await win.getAttribute("data-window");
     await win.getByRole("button", { name: "最小化", exact: true }).click();
     await expect(editor).toBeHidden();
-    await dock(page, "Subject").click();
+    await dock(page, "Agent").click();
     await expect(win).toHaveAttribute("data-window", first!);
     await win.getByRole("button", { name: "关闭窗口", exact: true }).click();
     await expect(editor).toBeHidden();
@@ -84,14 +84,14 @@ test("双宿主独立，关窗保留 Project Room 草稿，确认退出只释放
     await expect(editor).toHaveValue("关窗后继续写");
     await expect(win).not.toHaveAttribute("data-window", first!);
     await tray.click();
-    const exit = page.getByRole("button", { name: "退出 Subject" });
+    const exit = page.getByRole("button", { name: "退出 Agent" });
     page.once("dialog", dialog => dialog.dismiss());
     await exit.click();
     await expect(editor).toHaveValue("关窗后继续写");
     page.once("dialog", dialog => dialog.accept());
     await exit.click();
     await expect(win).toHaveCount(0);
-    await expect(dock(page, "Subject")).toHaveCount(0);
+    await expect(dock(page, "Agent")).toHaveCount(0);
     await expect(other.locator(".subject-project")).toBeVisible();
     await expect(await request.post(api + "project-list", { data: {} })).toBeOK();
     await other.close();
@@ -101,7 +101,7 @@ test("双宿主独立，关窗保留 Project Room 草稿，确认退出只释放
 test("模块失败可重试，窗口可拖动和缩放，撤回后不得自动重开", async ({ page }) => {
   await withDesktop(page, "project", async ({ control }) => {
     await page.route("**/components/subject/project-*.js", route => route.abort(), { times: 1 });
-    await dock(page, "Subject").click();
+    await dock(page, "Agent").click();
     await expect(page.getByText(/无法加载 project.management/)).toBeVisible();
     await revealDock(page);
     await dock(page, "桌面设置").click();
@@ -128,7 +128,7 @@ test("模块失败可重试，窗口可拖动和缩放，撤回后不得自动�
     await expect(settings).toHaveClass(/maximized/);
     await settings.getByRole("button", { name: "还原" }).click();
     await revealDock(page);
-    await dock(page, "Subject").click();
+    await dock(page, "Agent").click();
     await page.getByRole("button", { name: "重试", exact: true }).click();
     await expect(page.locator(".subject-project")).toBeVisible();
     await revealDock(page);
@@ -137,11 +137,11 @@ test("模块失败可重试，窗口可拖动和缩放，撤回后不得自动�
     await page.screenshot({ path: test.info().outputPath("windows.png") });
     await control("stop", "subject");
     await revealDock(page);
-    await expect(dock(page, "Subject")).toHaveCount(0);
+    await expect(dock(page, "Agent")).toHaveCount(0);
     await expect(settings).toBeVisible();
     await control("start", "subject");
     await revealDock(page);
-    await expect(dock(page, "Subject")).toBeEnabled();
+    await expect(dock(page, "Agent")).toBeEnabled();
     await expect(page.locator(".subject-project")).toHaveCount(0);
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(settings).toHaveCSS("width", "390px");
@@ -154,7 +154,7 @@ test("模块失败可重试，窗口可拖动和缩放，撤回后不得自动�
 
 test("断线后保留当前视图，取消重连不丢失窗口，确认后新建空桌面", async ({ page }) => {
   await withDesktop(page, "project", async () => {
-    await dock(page, "Subject").click();
+    await dock(page, "Agent").click();
     const project = page.locator(".subject-project");
     await project.getByRole("button", { name: "连接详情" }).click();
     await project.getByRole("button", { name: "断开连接" }).click();
@@ -169,7 +169,7 @@ test("断线后保留当前视图，取消重连不丢失窗口，确认后新�
     page.once("dialog", dialog => dialog.accept());
     await reconnect.click();
     await expect(project).toHaveCount(0);
-    await expect(dock(page, "Subject")).toBeEnabled();
+    await expect(dock(page, "Agent")).toBeEnabled();
     await expect(reconnect).toHaveCount(0);
   });
 });
@@ -282,8 +282,8 @@ test("同一实例拆出 Room 后合回，跨窗移动与关窗保管不重建�
     await expect(await request.post(api + "room-create", {
       data: { request_id: "r", name: "多窗房间", project_id },
     })).toBeOK();
-    await dock(page, "Subject").click();
-    const windows = page.locator('.obs-window[aria-label="Subject"]');
+    await dock(page, "Agent").click();
+    const windows = page.locator('.obs-window[aria-label="Agent"]');
     const front = page.locator(".obs-window.front");
     const button = (name: string) => front.getByRole("button", { name, exact: true });
     const take = front.getByRole("combobox", { name: "移入标签" });
@@ -317,13 +317,13 @@ test("同一实例拆出 Room 后合回，跨窗移动与关窗保管不重建�
     await expect(editor).toHaveValue("独立窗续写");
     expect(await editor.evaluate((el, old) => el === old, original)).toBe(true);
     await revealDock(page);
-    await expect(dock(page, "Subject")).toHaveCount(1);
+    await expect(dock(page, "Agent")).toHaveCount(1);
   });
 });
 
 test("多标签按内容身份重排，托盘可切换同一应用的窗口，退出回收全部内容", async ({ page }) => {
   await withDesktop(page, "project", async () => {
-    await dock(page, "Subject").click();
+    await dock(page, "Agent").click();
     const front = page.locator(".obs-window.front");
     const button = (name: string) => front.getByRole("button", { name, exact: true });
     const tabs = front.locator(".obs-tabs > div button");
@@ -339,13 +339,13 @@ test("多标签按内容身份重排，托盘可切换同一应用的窗口，�
     await expect(page.locator(".obs-window")).toHaveCount(2);
     const tray = page.getByRole("button", { name: "应用程序托盘" });
     await tray.click();
-    await page.getByRole("combobox", { name: "Subject · 窗口" }).selectOption(first!);
+    await page.getByRole("combobox", { name: "Agent · 窗口" }).selectOption(first!);
     await expect(front).toHaveAttribute("data-window", first!);
     await expect(tabs).toHaveText(["标签 2"]);
     await page.screenshot({ path: test.info().outputPath("multi.png") });
     await tray.click();
     page.once("dialog", dialog => dialog.accept());
-    await page.getByRole("button", { name: "退出 Subject" }).click();
+    await page.getByRole("button", { name: "退出 Agent" }).click();
     await expect(page.locator(".obs-window, .obs-view, .subject-project")).toHaveCount(0);
   });
 });
@@ -358,7 +358,7 @@ test("两个内容打开同一 Room，草稿独立且拆窗后分别保留", asy
     await expect(await request.post(api + "room-create", {
       data: { request_id: "r", name: "草稿房间", project_id },
     })).toBeOK();
-    await dock(page, "Subject").click();
+    await dock(page, "Agent").click();
     const front = page.locator(".obs-window.front");
     const button = (name: string) => front.getByRole("button", { name, exact: true });
     const view = front.locator(".obs-view:visible");
@@ -409,8 +409,8 @@ test("编辑器借还真实 Room，关来源窗后继续输入并按原内容恢
     await expect(await request.post(api + "room-member-add", {
       data: { project_id, room_id, agent_id, expected_revision: 0 },
     })).toBeOK();
-    await dock(page, "Subject").click();
-    const source = page.locator('.obs-window[aria-label="Subject"]');
+    await dock(page, "Agent").click();
+    const source = page.locator('.obs-window[aria-label="Agent"]');
     const editor = page.locator('.obs-window[aria-label="文本编辑器"]');
     await source.getByRole("button", { name: "协作项目", exact: true }).click();
     await source.locator(".room-list-row").filter({ hasText: "开发讨论" }).click();
@@ -461,12 +461,12 @@ test("编辑器借还真实 Room，关来源窗后继续输入并按原内容恢
     await borrow.selectOption(tab);
     await expect(guest).toBeVisible();
     await revealDock(page);
-    await dock(page, "Subject").click();
+    await dock(page, "Agent").click();
     await source.getByRole("button", { name: "关闭窗口" }).click();
     await input.fill("关窗后续写");
     await editor.getByRole("button", { name: "关闭窗口" }).click();
     await expect(input).toBeHidden();
-    await dock(page, "Subject").click();
+    await dock(page, "Agent").click();
     await expect(input).toHaveValue("关窗后续写");
     await expect(recipient).toHaveValue(agent_id);
     expect(await input.evaluate((el, old) => el === old, original)).toBe(true);
@@ -490,7 +490,7 @@ test("编辑器借还真实 Room，关来源窗后继续输入并按原内容恢
     await expect(guest).toBeVisible();
     await tray.click();
     page.once("dialog", dialog => dialog.accept());
-    await page.getByRole("button", { name: "退出 Subject" }).click();
+    await page.getByRole("button", { name: "退出 Agent" }).click();
     await expect(guest).toHaveCount(0);
     await expect(input).toHaveCount(0);
     await expect(text).toHaveValue("保留编辑器");
@@ -505,7 +505,7 @@ test("来源服务撤回会移除借入项，重新发布不会接管旧绑定",
     await expect(await request.post(api + "room-create", {
       data: { request_id: "r", name: "撤回测试", project_id },
     })).toBeOK();
-    await dock(page, "Subject").click();
+    await dock(page, "Agent").click();
     await page.getByRole("button", { name: "重启项目", exact: true }).click();
     await page.locator(".room-list-row").filter({ hasText: "撤回测试" }).click();
     await page.getByLabel("消息", { exact: true }).fill("不会交给下一次发布");
@@ -525,13 +525,13 @@ test("来源服务撤回会移除借入项，重新发布不会接管旧绑定",
     await expect(guest.getByLabel("消息", { exact: true })).toHaveValue("不会交给下一次发布");
     await control("stop", "subject");
     await revealDock(page);
-    await expect(dock(page, "Subject")).toHaveCount(0);
+    await expect(dock(page, "Agent")).toHaveCount(0);
     await expect(guest).toHaveCount(0);
     await expect(borrow).toHaveCount(0);
     await control("start", "subject");
     for (const service of dependents.toReversed()) await control("start", service);
     await revealDock(page);
-    await expect(dock(page, "Subject")).toBeEnabled();
+    await expect(dock(page, "Agent")).toBeEnabled();
     await expect(guest).toHaveCount(0);
     await expect(borrow).toBeDisabled();
     await expect(text).toHaveValue("编辑器独立存活");
@@ -549,15 +549,15 @@ test("协议错误中断待确认操作，确认重开不会重放命令", async
     };
   });
   await withDesktop(page, "project", async () => {
-    await dock(page, "Subject").click();
+    await dock(page, "Agent").click();
     const notice = page.locator(".obs-notice");
     await expect(notice).toContainText("协议");
     await expect(notice).toContainText("结果未确认");
     page.once("dialog", dialog => dialog.accept());
     await notice.getByRole("button", { name: "新建桌面" }).click();
-    await expect(dock(page, "Subject")).toBeEnabled();
+    await expect(dock(page, "Agent")).toBeEnabled();
     expect(await page.evaluate(() => sessionStorage.getItem("commands"))).toBe("1");
-    await dock(page, "Subject").click();
+    await dock(page, "Agent").click();
     await expect(page.locator(".subject-project")).toBeVisible();
   });
 });

@@ -117,7 +117,7 @@ test("Linux 私有 Blender 逐窗呈现、输入与独立撤回", async ({ runti
     await expect(await page.request.post(api + "room-create", {
       data: { request_id: "r", name: "渲染讨论", project_id },
     })).toBeOK();
-    const subject = dock.getByRole("button", { name: "Subject" });
+    const subject = dock.getByRole("button", { name: "Agent", exact: true });
     await revealDock(page);
     await subject.click();
     await page.getByRole("button", { name: "建模项目", exact: true }).click();
