@@ -41,7 +41,7 @@ to = "web/theme/"
 
 [packages.ghrah-observer]
 version = "0.3.0-alpha.0"
-revision = 12
+revision = 13
 summary = "带默认主题的 Observer Web 壳"
 license = "Apache-2.0"
 maintainers = ["ghrah"]

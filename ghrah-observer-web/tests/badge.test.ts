@@ -1,33 +1,38 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { renderToString } from "vue/server-renderer";
 import { badge } from "../src/desktop/badge.ts";
-import { preferences } from "../src/desktop/protocol.ts";
+import { useEntries } from "../src/desktop/entries.ts";
+import { decodeTopology } from "../src/desktop/topology.ts";
 
-function render(component: string, title: string, key = "a".repeat(32)) {
-  return renderToString(badge({ key, title, node: {
-    id: "root", owner: "app", component, publication: key, slot: "main", module: "/components/" + component + "/app.js",
-  } }));
-}
+const sample = JSON.parse(readFileSync(new URL("../../contracts/observer/desktop-loan.json", import.meta.url), "utf8"));
+const entry = sample.directory.nodes[0].publication;
+const decode = (icons?: unknown) => decodeTopology(JSON.stringify({ ...sample, icons }));
 
-test("各应用使用独立的本地图标，切换语言和重新发布不改变图标", async () => {
-  const components = ["subject", "room", "browser", "text-editor", "mei-store",
-    "system-settings", "agentconf-client", "core-abilities"];
-  const icons = await Promise.all(components.map(name => render(name, "同名")));
-  icons.push(await renderToString(badge({ key: preferences, title: "桌面设置" })),
-    await renderToString(badge({ key: "c".repeat(32), title: "Blender" })));
-  assert.equal(new Set(icons).size, icons.length);
-  for (const icon of icons) {
-    assert.match(icon, /aria-hidden="true"/);
-    assert.match(icon, /<svg /);
-    assert.doesNotMatch(icon, /href=|src=|url\(/);
-  }
-  assert.equal(await render("browser", "Browser", "b".repeat(32)), icons[2]);
+test("新应用按发布号取包内图标，组件名和显示语言不参与选图", async () => {
+  const state = decode([entry])!;
+  const items = useEntries(() => state, () => undefined).value;
+  const item = items.find(i => i.key === entry)!;
+  const html = await renderToString(badge(item));
+  assert.ok(html.includes('src="/observer/desktop/icons/' + entry + '"'));
+  assert.match(html, /aria-hidden="true"/);
+  assert.equal(await renderToString(badge({ ...item, title: "Other" })), html);
+  assert.equal(items.filter(i => i.icon).length, 1);
 });
 
-test("未收录的应用不能通过标题冒用图标，首字回退保留完整码点", async () => {
-  assert.match(await render("other", "Blender"), />B<\/span>/);
-  assert.match(await render("constructor", "📝记录"), />📝<\/span>/);
-  assert.match(await renderToString(badge({ key: "d".repeat(32), title: "notes" })), />N<\/span>/);
+test("图标只认当前根发布，拒绝外链、重复项、过期发布和保留入口", () => {
+  for (const icons of ["icon", null, ["https://invalid.test/a"], [entry, entry], ["d".repeat(32)], ["@preferences"]]) {
+    assert.equal(decode(icons), null);
+  }
+});
+
+test("旧快照无需图标，首字回退保留完整码点，标题不能指定图标", async () => {
+  const items = useEntries(() => decode(), () => undefined).value;
+  for (const title of ["Blender", "📝记录"]) {
+    const html = await renderToString(badge({ ...items[0]!, title }));
+    assert.ok(html.endsWith(">" + [...title][0] + "</span>"));
+    assert.doesNotMatch(html, /<img|<svg/);
+  }
 });

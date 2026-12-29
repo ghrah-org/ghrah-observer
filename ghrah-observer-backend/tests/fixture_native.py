@@ -56,6 +56,13 @@ async def _main() -> None:
     with TemporaryDirectory() as directory:
         root = Path(directory)
         (root / "gui.js").write_text('throw Error("native entry imported as Web component")')
+        icons = root / "icons"
+        icons.mkdir()
+        (icons / "manifest.json").write_text('{"schema":1,"icons":{"gui.js":"example.svg"}}')
+        (icons / "example.svg").write_text(
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 12 12">'
+            '<circle cx="6" cy="6" r="5" fill="#369"/></svg>'
+        )
         registry = Registry(None, {"gui": root})
         await registry.admit("gui", "gui-domain")
         await registry.publish(

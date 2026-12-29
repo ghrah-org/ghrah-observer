@@ -7,6 +7,25 @@
 | `ghrah-observer-client==0.1.0` | `from ghrah_observer_client import publish_ui` | `ghrah.observer.registry/v1` 受管登记，Python 3.15，`ghrah-kernel==0.1.0a0` |
 | `@ghrah/observer-web@0.4.0` | `import type { ObserverHost } from "@ghrah/observer-web/host"` | `ObserverHostVersion = 1`，TypeScript 严格模式和 DOM 类型，样本锁定 TypeScript 5.9.3 |
 
+## 声明桌面应用图标
+
+应用把 `icons/manifest.json` 和图片一起放进自己的 `web-assets` 导出目录。独立桌面模块和受管服务使用相同的清单。键是登记时的入口模块文件名，值是同一 `icons/` 目录下的 SVG 文件名。一个包可以提供多个入口，服务改名和切换界面语言不需要改清单。
+
+```json
+{
+  "schema": 1,
+  "icons": {
+    "editor.js": "editor.svg"
+  }
+}
+```
+
+将 `icons/manifest.json`、`icons/editor.svg` 列入配方的 `members`，构建时复制到应用导出目录。原有 `application.json`、服务权限和普通页登记保持不变。桌面只展示当前可见的根入口。原生程序的适配器可按程序目录中的名称随包声明图标，桌面设置随壳交付。
+
+清单最大 8 KiB，最多 32 项。图标最大 64 KiB，文件名主体允许 1 至 64 个英文字母、数字、下划线和连字符，后缀为 `.svg`。使用 UTF-8、带 SVG 命名空间的方形画布和[支持的静态图形属性](../../ghrah-observer-backend/src/ghrah_observer_backend/desktop/icons.py)。可使用路径、基本图形和文件内渐变。省略 XML 声明、注释、脚本、样式、外链和符号链接。缺图、无效声明或加载失败时显示应用名首字。
+
+Web 壳通过 `/observer/desktop/v1?icons=1` 请求扩展。可选字段 `icons` 只列有图标的根发布号。壳按 `/observer/desktop/icons/{publication}` 取图，无需提前加载应用模块。撤回后旧地址失效。未请求扩展的旧客户端仍收到原快照，旧后端省略扩展时新壳沿用首字。支持随包图标的组合从后端修订 11 和 Web 壳修订 13 开始。
+
 ## 构建和验收
 
 在仓库根使用 uv、Node 26 和 pnpm 12。构建只读取接口源码、包清单、许可证和样本，输出目录须为空。加 `--only client` 或 `--only host` 可单独出包。

@@ -92,3 +92,39 @@ def test_duplicate_or_relative_modules_fail_closed(tmp_path, manifest):
     with pytest.raises(ValueError):
         modules({"desktop_modules": {"note": "."}}, {})
     assert not modules({}, {})
+
+
+def test_icons_are_optional_and_limited_to_static_package_images(tmp_path):
+    from ghrah_observer_backend.desktop.icons import load_icons
+    from ghrah_observer_backend.linux.blender import program_icons
+
+    assert "Blender" in program_icons()
+    assert load_icons(tmp_path) == {}
+    folder = tmp_path / "icons"
+    folder.mkdir()
+    manifest = folder / "manifest.json"
+    for invalid in [b"broken", b"[]", b'{"schema":2}', b" " * 8193]:
+        manifest.write_bytes(invalid)
+        assert load_icons(tmp_path) == {}
+    svg = '<svg xmlns="http://www.w3.org/2000/svg">{}</svg>'
+    good = svg.format('<circle cx="1" cy="1" r="1"/>').encode()
+    (folder / "good.svg").write_bytes(good)
+    (tmp_path / "outside.svg").write_bytes(good)
+    (folder / "link.svg").symlink_to(tmp_path / "outside.svg")
+    bad = ["link.svg", "../outside.svg", "missing.svg", "https://invalid.test/a.svg", None]
+    for i, content in enumerate(
+        [
+            "<script/>",
+            '<image href="file:///a"/>',
+            '<path onclick="alert(1)"/>',
+            '<path fill="url(https://invalid.test/x)"/>',
+            "<g>",
+            " " * 65536,
+        ]
+    ):
+        name = f"bad{i}.svg"
+        (folder / name).write_text(svg.format(content))
+        bad.append(name)
+    icons = {f"bad{i}.js": name for i, name in enumerate(bad)}
+    manifest.write_text(json.dumps({"schema": 1, "icons": icons | {"app.js": "good.svg"}}))
+    assert load_icons(tmp_path) == {"app.js": good}

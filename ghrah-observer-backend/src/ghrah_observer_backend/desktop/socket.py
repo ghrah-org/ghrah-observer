@@ -10,6 +10,7 @@ from ..catalog import Program
 from ..registry import Registry
 from .adapter import Adapters, Bindings
 from .display import Displays
+from .icons import DesktopIcons
 from .native import NativeFact, NativeSession, Signal
 from .protocol import MissingRequestError, dispatch, encode
 from .state import Desktop
@@ -26,6 +27,7 @@ async def serve_desktop(
     adapters: Adapters,
     programs: tuple[Program, ...],
     displays: Displays,
+    icons: DesktopIcons,
     tabbed: frozenset[str] = frozenset(),
     borrow_hosts: frozenset[str] = frozenset(),
     borrow_programs: frozenset[str] = frozenset(),
@@ -48,6 +50,12 @@ async def serve_desktop(
         borrow_programs=borrow_programs,
     )
     outgoing: asyncio.Queue[dict[str, object]] = asyncio.Queue(maxsize=MAX_PENDING)
+
+    def enqueue(payload: dict[str, object]) -> None:
+        # 旧壳严格检查快照字段。仅在新壳主动请求时附上有图标的发布号。
+        if request.query.get("icons") == "1" and (available := icons.visible()):
+            payload["icons"] = sorted(available)
+        outgoing.put_nowait(payload)
 
     async def send() -> None:
         while True:
@@ -84,9 +92,7 @@ async def serve_desktop(
         if receipt is None and snapshot is before:
             return
         bindings.sync(snapshot)
-        outgoing.put_nowait(
-            encode(snapshot, receipt, launch_failed=failure, streams=bindings.streams())
-        )
+        enqueue(encode(snapshot, receipt, launch_failed=failure, streams=bindings.streams()))
 
     async def report(instance: str, fact: NativeFact) -> NativeSession | None:
         await update(event=(instance, fact))
@@ -103,7 +109,7 @@ async def serve_desktop(
         try:
             async with asyncio.TaskGroup() as tasks:
                 bindings = Bindings(adapters, report, tasks, displays)
-                outgoing.put_nowait(encode(desktop.snapshot()))
+                enqueue(encode(desktop.snapshot()))
                 writer = tasks.create_task(send())
                 watcher = tasks.create_task(publish())
                 try:

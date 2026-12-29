@@ -133,7 +133,9 @@ test("快捷方式、启动器、Dock、窗口、顶栏和托盘共享图标并�
   const tile = dock.getByRole("button", button).locator(".obs-badge");
   await expect(tile.locator("svg")).toBeVisible();
   const art = await tile.innerHTML();
-  await expect(dock.getByRole("button", { name: "Gui" }).locator(".obs-badge")).toHaveText("G");
+  const image = dock.getByRole("button", { name: "Gui" }).locator(".obs-badge img");
+  await expect(image).toHaveAttribute("src", /^\/observer\/desktop\/icons\/[a-f0-9]{32}$/);
+  await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
   await dock.getByRole("button", { name: "程序启动器" }).click();
   for (const selector of [".obs-shortcuts", "#obs-launcher"]) {
     const badge = page.locator(selector).getByRole("button", button).locator(".obs-badge");
@@ -150,4 +152,13 @@ test("快捷方式、启动器、Dock、窗口、顶栏和托盘共享图标并�
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "最小化" }).click();
   await expect(page.locator(".obs-current .obs-badge")).toHaveCount(0);
+});
+
+test("包内图标加载失败时回退首字，保留启动入口", async ({ page, desktop }) => {
+  await page.route("**/observer/desktop/icons/*", route => route.fulfill({ status: 404 }));
+  await page.goto(desktop);
+  const button = page.locator("#obs-dock").getByRole("button", { name: "Gui" });
+  await expect(button.locator(".obs-badge")).toHaveText("G");
+  await expect(button).toBeEnabled();
+  await expect(page.locator(".obs-shortcuts img")).toHaveCount(0);
 });
