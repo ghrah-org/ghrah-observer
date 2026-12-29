@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
+import { calendarDefault, calendarMin, readLayout, type WidgetLayout } from "./widget-geometry.ts";
+
 export const scenes = ["dawn", "sunset", "night"] as const;
 
 export interface DesktopPrefs {
   autoHide: boolean;
   compact: boolean;
   shortcuts: boolean;
+  calendarVisible: boolean;
+  calendarLayout: WidgetLayout;
   unpinned: string[];
   scene: typeof scenes[number];
 }
@@ -26,6 +30,8 @@ export function normalizePrefs(raw: unknown): DesktopPrefs {
     autoHide: prefs.autoHide !== false,
     compact: prefs.compact === true,
     shortcuts: prefs.shortcuts !== false,
+    calendarVisible: prefs.calendarVisible === true,
+    calendarLayout: readLayout(prefs.calendarLayout, calendarDefault, calendarMin),
     unpinned: [...new Set(names.flatMap(name => typeof name === "string" && name.trim() ? [name.trim()] : []))],
     scene: scenes.find(name => name === scene) ?? "dawn",
   };
@@ -36,6 +42,7 @@ interface Environment {
   readonly sessionStorage: Pick<Storage, "getItem" | "setItem">;
   readonly localStorage: Pick<Storage, "getItem" | "setItem">;
   __GHRAH_EDITOR__?: boolean;
+  __GHRAH_WIDGETS__?: number;
   __GHRAH_DESKTOP_PREFS__?: number;
   __TAURI_INTERNALS__?: { invoke(command: string, args: { patch: Patch | null }): Promise<unknown> };
 }
@@ -91,6 +98,7 @@ function legacyDock(env: Environment, saved: Record<string, unknown>): Patch {
 export async function openPreferences(env: Environment) {
   const native = !!(env.__GHRAH_DESKTOP_PREFS__ || env.__GHRAH_EDITOR__);
   const legacy = native && env.__GHRAH_DESKTOP_PREFS__ !== 1;
+  const temporaryWidgets = native && (legacy || env.__GHRAH_WIDGETS__ !== 1);
   const storage = native ? nativeStorage(env) : webStorage(env, buildStorageKey());
   let saved: Record<string, unknown> = {};
   let failed = false;
@@ -104,6 +112,13 @@ export async function openPreferences(env: Environment) {
   let pending: Patch = {};
   let queue = Promise.resolve();
   function save(change: Patch) {
+    // 旧宿主会整批拒绝未知字段，月历的临时调整不能影响其他偏好。
+    if (temporaryWidgets) {
+      change = { ...change };
+      delete change.calendarVisible;
+      delete change.calendarLayout;
+      if (!Object.keys(change).length) return queue.then(() => !failed);
+    }
     const write = async () => {
       Object.assign(pending, change);
       try {
@@ -120,7 +135,7 @@ export async function openPreferences(env: Environment) {
     return queue.then(() => !failed);
   }
   if (!legacy && !failed && Object.keys(migration).length) await save(migration);
-  return { initial, failed, legacy, native, save, previousScene: saved.scene == null ? undefined : initial.scene };
+  return { initial, failed, legacy, native, save, temporaryWidgets, previousScene: saved.scene == null ? undefined : initial.scene };
 }
 
 export type PreferenceStore = Awaited<ReturnType<typeof openPreferences>>;

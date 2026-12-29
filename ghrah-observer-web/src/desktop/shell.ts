@@ -99,7 +99,7 @@ function useDesktop(store: PreferenceStore) {
       if (!item.app.native) session.send({ action: "show", target: item.app.id });
     } else session.send({ action: "launch", target: item.key });
   }
-  const settings = usePreferences(store, () => session.status.value === "connected");
+  const settings = usePreferences(store, () => session.status.value === "connected", wm.stage);
   const controls = useControls({
     open,
     canExit: item => session.writable.value && !waiting(item.app?.session?.exit),
@@ -143,8 +143,9 @@ export const Desktop = defineComponent({
         h("div", { class: "obs-stage", ref: wm.stage }, [
           wm.preview.value && h("div", { class: "obs-snap-preview", "aria-hidden": true,
             style: geometry(wm.preview.value) }),
-          settings.shortcuts.value && h("nav", { class: "obs-shortcuts", "aria-label": t.shortcuts },
+          settings.shortcuts.value && h("nav", { class: "obs-shortcuts", ref: settings.widgetArea.shortcuts, "aria-label": t.shortcuts },
             list.map(controls.shortcut)),
+          settings.widgets(),
           h("div", { id: "obs-parked", hidden: true, inert: true }),
           // 先更新所有窗口目标，再移动独立内容。移入新窗和归还时复用同一份组件状态。
           h(Fragment, windows.value.map(win =>
@@ -167,7 +168,7 @@ export const Desktop = defineComponent({
             ]);
           }) ?? [])),
         ]),
-        h("div", { class: "obs-shelf" }, [
+        h("div", { class: "obs-shelf", ref: settings.widgetArea.shelf }, [
           controls.dock(list, wm.front.value), controls.launcher(list),
         ]),
         statusMessage(session),

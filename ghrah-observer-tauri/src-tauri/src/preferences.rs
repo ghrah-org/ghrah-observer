@@ -35,7 +35,20 @@ const LIMIT: u64 = 64 * 1024;
 
 fn valid(key: &str, value: &Value) -> bool {
     match key {
-        "compact" | "autoHide" | "shortcuts" => value.is_boolean(),
+        "compact" | "autoHide" | "shortcuts" | "calendarVisible" => value.is_boolean(),
+        "calendarLayout" => value.as_object().is_some_and(|rect| {
+            rect.len() == 4
+                && ["x", "y"].iter().all(|&k| {
+                    rect.get(k)
+                        .and_then(Value::as_f64)
+                        .is_some_and(|n| (0.0..=1.0).contains(&n))
+                })
+                && ["width", "height"].iter().all(|&k| {
+                    rect.get(k)
+                        .and_then(Value::as_u64)
+                        .is_some_and(|n| (1..=65535).contains(&n))
+                })
+        }),
         "scene" => matches!(value.as_str(), Some("dawn" | "sunset" | "night")),
         "unpinned" => value.as_array().is_some_and(|items| {
             items.len() <= 1024
@@ -130,6 +143,33 @@ mod tests {
         assert_eq!(saved["compact"], true);
         assert_eq!(saved["scene"], "night");
         assert!(access(dir, &instance("工作/乙"), None).unwrap().is_empty());
+    }
+
+    #[test]
+    fn calendar_geometry_survives_hiding_and_rejects_invalid_updates() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let a = instance("a");
+        let layout = json!({"x":0.25,"y":0.5,"width":275,"height":330});
+        access(
+            dir,
+            &a,
+            patch(json!({"calendarVisible": true, "calendarLayout":layout})),
+        )
+        .unwrap();
+        access(dir, &a, patch(json!({"calendarVisible":false}))).unwrap();
+        for bad in [
+            json!({"calendarVisible":1}),
+            json!({"calendarLayout":{"x":1.1,"y":1,"width":250,"height":250}}),
+            json!({"calendarLayout":{"x":0,"y":1,"width":0,"height":250}}),
+            json!({"calendarLayout":{"x":0,"y":1,"width":250,"height":250,"text":"no"}}),
+        ] {
+            assert!(access(dir, &a, patch(bad)).is_err());
+        }
+        let saved = access(dir, &instance("a"), None).unwrap();
+        assert_eq!(saved["calendarLayout"], layout);
+        assert_eq!(saved["calendarVisible"], false);
+        assert!(access(dir, &instance("b"), None).unwrap().is_empty());
     }
 
     #[test]
