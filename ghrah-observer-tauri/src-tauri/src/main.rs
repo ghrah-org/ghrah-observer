@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
+mod chrome;
 mod connection;
 mod editor;
 mod platform;
@@ -315,6 +316,7 @@ fn main() -> tauri::Result<()> {
     });
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
+            chrome::desktop_window,
             editor::editor_open,
             editor::editor_save,
             editor::editor_release
@@ -338,10 +340,14 @@ fn main() -> tauri::Result<()> {
             let page = state.clone();
             let (tx, rx) = mpsc::channel();
             app.set_menu(menu)?;
-            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()));
+            #[cfg(target_os = "macos")]
+            let window = window.hidden_title(true);
+            let platform = if cfg!(target_os = "macos") { "mac" } else { "custom" };
+            let window = window
                 .visible(!smoke && !verify).title(if welcome { "ghrah Desktop" } else { "ghrah · 正在连接" }).inner_size(1180.0, 800.0).min_inner_size(820.0, 540.0)
                 .disable_drag_drop_handler()
-                .initialization_script("window.__GHRAH_EDITOR__ = true;")
+                .initialization_script(format!("window.__GHRAH_EDITOR__ = true; window.__GHRAH_CHROME__ = {platform:?};"))
                 .on_new_window(|_, _| NewWindowResponse::Deny)
                 .on_navigation(move |url| {
                     let mut state = allowed.lock().unwrap();
@@ -351,6 +357,7 @@ fn main() -> tauri::Result<()> {
                 })
                 .on_page_load(move |window, payload| {
                     if payload.event() != PageLoadEvent::Finished {
+                        let _ = chrome::decorate(&window, false);
                         return;
                     }
                     if verify {

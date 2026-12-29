@@ -147,9 +147,10 @@ export const Desktop = defineComponent({
     const { session, wm, entries, controls, selected, windows } = useDesktop(auth);
     const initialPrefs = auth?.user.value ? readDesktopPreferences(auth.user.value) : null;
     const settings = usePreferences(
+      auth?.user.value?.user_id, controls.unpinned,
       initialPrefs ? wallpaperToScene(initialPrefs.wallpaper) : 0,
       (nextScene) => {
-        if (!auth?.enabled.value || !auth.user.value) return;
+        if (nextScene >= 3 || !auth?.enabled.value || !auth.user.value) return;
         const current = readDesktopPreferences(auth.user.value);
         const wallpaper = sceneToWallpaper(nextScene);
         if (wallpaper !== current.wallpaper) {
@@ -158,8 +159,8 @@ export const Desktop = defineComponent({
       },
     );
     if (auth) {
-      watch(() => auth.user.value, (user) => {
-        if (user) settings.setScene(wallpaperToScene(readDesktopPreferences(user).wallpaper));
+      watch(() => auth.user.value && readDesktopPreferences(auth.user.value).wallpaper, (wallpaper) => {
+        if (wallpaper) settings.setScene(wallpaperToScene(wallpaper));
       });
     }
     const loans = useLoans(session);
@@ -180,7 +181,7 @@ export const Desktop = defineComponent({
       getState() {
         const prefs = auth?.user.value ? readDesktopPreferences(auth.user.value) : null;
         return {
-          wallpaper: sceneToWallpaper(settings.scene.value),
+          wallpaper: settings.scene.value < 3 ? sceneToWallpaper(settings.scene.value) : ["aurora", "dunes", "tide"][settings.scene.value - 3]!,
           compact_dock: settings.compact.value,
           show_shortcuts: settings.shortcuts.value,
           color_mode: prefs?.mode ?? "system",
@@ -315,6 +316,11 @@ export const Desktop = defineComponent({
           h("div", { class: "obs-stage", ref: wm.stage }, [
             settings.shortcuts.value && h("nav", { class: "obs-shortcuts", "aria-label": t.shortcuts },
               list.map(controls.shortcut)),
+            settings.widgets(),
+            wm.preview.value && h("div", {
+              class: "obs-snap-preview", "aria-hidden": true,
+              style: Object.fromEntries(Object.entries(wm.preview.value).map(([key, value]) => [key, value + "px"])),
+            }),
             h("div", { id: "obs-parked", hidden: true, inert: true }),
             // 先更新所有窗口目标，再移动独立内容。移入新窗和归还时复用同一份组件状态。
             h(Fragment, windows.value.map(win =>

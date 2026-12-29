@@ -1,8 +1,10 @@
+import { hitZone, move, resize, tile, type Edge, type Rect, type Zone } from "./snap.ts";
 import { computed, nextTick, reactive, readonly, ref, watch } from "vue";
 import type { Ref } from "vue";
 import { preferences } from "./protocol.ts";
 
 interface Layout {
+  snap?: { zone: Zone; free: Rect };
   id: string;
   minimized: boolean;
   maximized: boolean;
@@ -18,6 +20,7 @@ export type Frame = Readonly<Layout>;
 export interface WindowRef { readonly entry: string; readonly id: string }
 
 export function useWindows(windows: Readonly<Ref<readonly WindowRef[]>>) {
+  let endGesture: (() => void) | undefined;
   const frames = reactive(new Map<string, Layout>());
   const stage = ref<HTMLElement>();
   let layer = 0;
@@ -54,6 +57,7 @@ export function useWindows(windows: Readonly<Ref<readonly WindowRef[]>>) {
     }
   }
   function arrange(ids: readonly string[], layout: "side-by-side" | "focus-split" | "grid" | "cascade") {
+    endGesture?.();
     const list = ids.map(id => frames.get(id)).filter((item): item is Layout => !!item);
     if (!list.length) return [];
     const stageW = Math.max(480, stage.value?.clientWidth ?? window.innerWidth);
@@ -63,9 +67,10 @@ export function useWindows(windows: Readonly<Ref<readonly WindowRef[]>>) {
     const availW = Math.max(360, stageW - pad * 2);
     const availH = Math.max(240, stageH - pad * 2);
     const previous = list.map(frame => ({
-      id: frame.id, minimized: frame.minimized, maximized: frame.maximized,
+      snap: frame.snap, id: frame.id, minimized: frame.minimized, maximized: frame.maximized,
       left: frame.left, top: frame.top, width: frame.width, height: frame.height,
     }));
+    for (const frame of list) frame.snap = undefined;
     if (layout === "cascade") {
       const w = Math.min(920, Math.max(420, availW * 0.72));
       const h = Math.min(680, Math.max(300, availH * 0.78));
@@ -131,33 +136,126 @@ export function useWindows(windows: Readonly<Ref<readonly WindowRef[]>>) {
     return previous;
   }
   function restoreFrames(snapshots: readonly {
-    id: string; minimized: boolean; maximized: boolean; left: number; top: number; width: number; height: number;
+    snap?: Layout["snap"]; id: string; minimized: boolean; maximized: boolean; left: number; top: number; width: number; height: number;
   }[]) {
+    endGesture?.();
     for (const snap of snapshots) {
       const frame = frames.get(snap.id);
       if (!frame) continue;
+      frame.snap = snap.snap;
       frame.minimized = snap.minimized;
       frame.maximized = snap.maximized;
-      frame.left = snap.left;
-      frame.top = snap.top;
-      frame.width = snap.width;
-      frame.height = snap.height;
+      const area = stage.value;
+      const rect = snap.snap && area
+        ? tile(snap.snap.zone, { width: area.clientWidth, height: area.clientHeight }) : snap;
+      frame.left = rect.left;
+      frame.top = rect.top;
+      frame.width = rect.width;
+      frame.height = rect.height;
     }
   }
-  function gesture(event: PointerEvent, id: string, resize = false) {
-    const frame = frames.get(id);
-    if (frame) capture(event, frame, resize);
+  const preview = ref<Rect>();
+  watch(stage, (element, _, cleanup) => {
+    if (!element || typeof ResizeObserver === "undefined") return;
+    let lastWidth = element.clientWidth, lastHeight = element.clientHeight;
+    const observer = new ResizeObserver(() => {
+      if (lastWidth === element.clientWidth && lastHeight === element.clientHeight) return;
+      lastWidth = element.clientWidth;
+      lastHeight = element.clientHeight;
+      endGesture?.();
+      const area = { width: element.clientWidth, height: element.clientHeight };
+      if (!area.width || !area.height) return;
+      for (const frame of frames.values()) {
+        if (frame.snap) Object.assign(frame, tile(frame.snap.zone, area));
+      }
+    });
+    observer.observe(element);
+    cleanup(() => { observer.disconnect(); endGesture?.(); });
+  });
+
+  function gesture(event: PointerEvent, id: string, edge?: Edge) {
+    const frame = frames.get(id), root = stage.value;
+    if (!frame || !root || !event.isPrimary || event.button !== 0 || (edge && frame.maximized)
+      || (event.target as Element).closest("button") || window.matchMedia("(max-width: 620px)").matches) return;
+    endGesture?.();
+    const handle = event.currentTarget as HTMLElement;
+    const bounds = root.getBoundingClientRect();
+    const area = { width: root.clientWidth, height: root.clientHeight };
+    const read = (element: HTMLElement): Rect => ({
+      left: element.offsetLeft, top: element.offsetTop, width: element.offsetWidth, height: element.offsetHeight,
+    });
+    const box = handle.parentElement!;
+    const start = read(box);
+    const peers = Array.from(root.querySelectorAll<HTMLElement>(":scope > .obs-window:not([hidden],.maximized)"))
+      .filter(other => other !== box).map(read);
+    const before = { ...frame };
+    const free = frame.snap?.free ?? (frame.maximized ? {
+      left: frame.left, top: frame.top, width: frame.width, height: frame.height,
+    } : start);
+    const restore = !!frame.snap || frame.maximized;
+    let moved = false;
+    let zone: Zone | undefined;
+    handle.setPointerCapture(event.pointerId);
+    // 松手可能被嵌套控件截断。只有显式撤销才回滚，失焦或丢失捕获时保留最后一帧。
+    const listeners = new AbortController();
+    const options = { capture: true, signal: listeners.signal };
+    const finish = (reason: "release" | "interrupt" | "undo") => {
+      listeners.abort();
+      handle.onpointermove = null;
+      if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
+      endGesture = undefined;
+      preview.value = undefined;
+      if (!moved) return;
+      if (reason === "undo") Object.assign(frame, before, { snap: before.snap });
+      if (reason !== "release" || !zone) return;
+      if (zone === "n") Object.assign(frame, free, { maximized: true });
+      else Object.assign(frame, tile(zone, area), { snap: { zone, free } });
+    };
+    endGesture = () => finish("interrupt");
+    window.addEventListener("pointerup", e => {
+      if (e.pointerId === event.pointerId) finish("release");
+    }, options);
+    const interrupt = (e: PointerEvent) => {
+      if (e.pointerId === event.pointerId) finish("interrupt");
+    };
+    window.addEventListener("pointercancel", interrupt, options);
+    handle.addEventListener("lostpointercapture", interrupt, options);
+    window.addEventListener("blur", endGesture, options);
+    window.addEventListener("keydown", e => {
+      if (e.key !== "Escape" || e.isComposing) return;
+      e.preventDefault();
+      e.stopPropagation();
+      finish("undo");
+    }, options);
+    handle.onpointermove = e => {
+      if (e.pointerId !== event.pointerId) return;
+      const dx = e.clientX - event.clientX, dy = e.clientY - event.clientY;
+      if (!moved && !edge && Math.hypot(dx, dy) < 4) return;
+      moved = true;
+      frame.snap = undefined;
+      frame.maximized = false;
+      if (edge) {
+        Object.assign(frame, resize(start, edge, dx, dy, area));
+        return;
+      }
+      const x = e.clientX - bounds.left, y = e.clientY - bounds.top;
+      const left = restore ? x - (event.clientX - bounds.left - start.left) / start.width * free.width : start.left + dx;
+      const top = start.top + dy;
+      Object.assign(frame, move({ ...free, left, top }, area, peers));
+      zone = hitZone(x, y, area);
+      preview.value = zone && tile(zone, area);
+    };
   }
   watch(windows, list => {
     const ids = new Set(list.map(win => win.id));
-    for (const id of frames.keys()) if (!ids.has(id)) frames.delete(id);
+    for (const id of frames.keys()) if (!ids.has(id)) { endGesture?.(); frames.delete(id); }
     for (const { id, entry } of list) {
       if (frames.has(id)) continue;
       const w = stage.value?.clientWidth ?? window.innerWidth;
       const h = stage.value?.clientHeight ?? window.innerHeight;
       const compact = entry === preferences;
       const width = Math.min(compact ? 520 : 1180, w * 0.92);
-      const height = Math.min(compact ? 390 : 860, h * 0.92);
+      const height = Math.min(compact ? 580 : 860, h * 0.92);
       const offset = (frames.size % 4) * 18;
       frames.set(id, {
         id, minimized: false, maximized: false, z: ++layer, width, height,
@@ -169,7 +267,7 @@ export function useWindows(windows: Readonly<Ref<readonly WindowRef[]>>) {
 
   const visible = readonly(frames);
   return { lookup: (id: string) => visible.get(id), stage, front: computed(() => front.value?.id),
-    raise, focus, minimize, maximize, setMaximized, arrange, restoreFrames, gesture };
+    preview, raise, focus, minimize, maximize, setMaximized, arrange, restoreFrames, gesture };
 }
 
 export function geometry(frame: Frame) {
@@ -180,27 +278,4 @@ export function geometry(frame: Frame) {
     left: "clamp(0px, " + left + "px, 100% - " + width + "px)",
     top: "clamp(0px, " + top + "px, 100% - " + height + "px)",
   };
-}
-
-/** 使用指针捕获，移出标题栏或窗口卸载时不会遗留全局拖动监听。 */
-function capture(event: PointerEvent, frame: Layout, resize: boolean) {
-  if (event.button !== 0 || frame.maximized || (event.target as Element).closest("button")) return;
-  const handle = event.currentTarget as HTMLElement;
-  const box = handle.parentElement!;
-  const stage = box.parentElement!;
-  const { offsetLeft: left, offsetTop: top, offsetWidth: width, offsetHeight: height } = box;
-  handle.setPointerCapture(event.pointerId);
-  handle.onpointermove = move => {
-    if (move.pointerId !== event.pointerId) return;
-    const dx = move.clientX - event.clientX;
-    const dy = move.clientY - event.clientY;
-    if (resize) {
-      frame.width = Math.min(stage.clientWidth - left, Math.max(360, width + dx));
-      frame.height = Math.min(stage.clientHeight - top, Math.max(220, height + dy));
-    } else {
-      frame.left = Math.max(0, Math.min(stage.clientWidth - width, left + dx));
-      frame.top = Math.max(0, Math.min(stage.clientHeight - height, top + dy));
-    }
-  };
-  handle.onlostpointercapture = () => { handle.onpointermove = null; };
 }

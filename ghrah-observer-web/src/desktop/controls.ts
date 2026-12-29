@@ -46,5 +46,6 @@ export function useControls(actions: Actions) {
     dock: (items: Entry[], front?: string) => dock(items.filter(launcher.pinned), actions, front,
       panel.value === "launcher", e => toggle("launcher", e)),
     shortcut: launcher.shortcut,
+    unpinned: launcher.unpinned,
   };
 }

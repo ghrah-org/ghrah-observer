@@ -1,6 +1,8 @@
+import { panorama } from "./panorama.ts";
 import { h } from "vue";
 
 const glyphs = {
+  menu: "M4 6h16M4 12h16M4 18h16",
   launcher: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   tray: "M3 14l3-9h12l3 9v5H3z M3 14h5l2 2h4l2-2h5",
   pin: "M9 4h10l-1 3-2 1-1 5 2 2H6l2-2 2-6z M11 15l-2 6",
@@ -79,21 +81,22 @@ function trees(fill: string, start: number, end: number, base: number, slope: nu
   return h("path", { d: shapes.join(" "), fill });
 }
 
-export function landscape(index: number) {
+export function landscape(index: number, prefix = "obs-") {
+  if (index >= 3) return panorama(index, prefix);
   const [sky, haze, dusk, far, mid, near, shore] = scenes[index] ?? scenes[0];
   const path = (d: string, fill: string) => h("path", { d, fill });
   const sun = index === 2 ? "#ecfffb" : "#fff2c1";
   return h("svg", { class: "obs-landscape", viewBox: "0 0 1600 900",
     preserveAspectRatio: "xMidYMid slice", "aria-hidden": "true" }, [
     h("defs", [
-      gradient("obs-sky", [sky, haze, dusk]), gradient("obs-lake", [dusk, mid, near]),
-      gradient("obs-far", [far, haze]), gradient("obs-mid", [mid, far]),
+      gradient(prefix + "sky", [sky, haze, dusk]), gradient(prefix + "lake", [dusk, mid, near]),
+      gradient(prefix + "far", [far, haze]), gradient(prefix + "mid", [mid, far]),
     ]),
-    h("rect", { width: 1600, height: 520, fill: "url(#obs-sky)" }),
+    h("rect", { width: 1600, height: 520, fill: "url(#" + prefix + "sky)" }),
     ...[156, 109, 68].map(r => h("circle", { cx: 986, cy: 346, r, fill: sun, opacity: r === 68 ? 1 : .09 })),
-    path("M0 274L176 347 248 329 402 406 560 360 614 388 677 379 788 428 856 416 991 469 1217 369 1321 382 1490 292 1600 326V530H0Z", "url(#obs-far)"),
-    path("M0 289L175 308 293 371 435 396 622 457 763 473 841 508 974 488 1108 479 1240 426 1330 436 1600 331V536H0Z", "url(#obs-mid)"),
-    h("rect", { y: 518, width: 1600, height: 382, fill: "url(#obs-lake)" }),
+    path("M0 274L176 347 248 329 402 406 560 360 614 388 677 379 788 428 856 416 991 469 1217 369 1321 382 1490 292 1600 326V530H0Z", "url(#" + prefix + "far)"),
+    path("M0 289L175 308 293 371 435 396 622 457 763 473 841 508 974 488 1108 479 1240 426 1330 436 1600 331V536H0Z", "url(#" + prefix + "mid)"),
+    h("rect", { y: 518, width: 1600, height: 382, fill: "url(#" + prefix + "lake)" }),
     ...Array.from({ length: 41 }, (_, i) => h("ellipse", {
       cx: 986 + Math.sin(i * 13) * (i + 8), cy: 520 + i * i / 7, rx: 4 + (i * 37) % 79,
       ry: 1.2, fill: sun, opacity: .54 - i / 75,
