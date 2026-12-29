@@ -1,3 +1,4 @@
+import { edges } from "./snap.ts";
 import { h, type VNode } from "vue";
 import { icon } from "./art.ts";
 import { Display } from "./display.ts";
@@ -75,7 +76,10 @@ export function application(item: Entry, win: DesktopWindow, wm: Windows, select
         win.tabs.length ? [] : [h("p", { class: "obs-empty" }, t.emptyWindow)]),
       win.guest && h("aside", { class: "obs-content", "aria-label": t.guest, id: "obs-guest-" + win.id }),
     ]),
-    !frame.maximized && h("div", { class: "obs-grip",
-      onPointerdown: (event: PointerEvent) => wm.gesture(event, frame.id, true) }),
+    !frame.maximized && edges.map(edge => h("div", {
+      key: edge, class: ["obs-resize", { "obs-grip": edge === "se" }], "data-edge": edge,
+      style: { cursor: edge + "-resize" }, "aria-hidden": true,
+      onPointerdown: (event: PointerEvent) => wm.gesture(event, frame.id, edge),
+    })),
   ]);
 }

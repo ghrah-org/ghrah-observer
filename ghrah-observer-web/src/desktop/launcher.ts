@@ -54,7 +54,7 @@ export function useLauncher(actions: Actions, dismiss: () => void) {
     ]);
   }
 
-  return { render: launcher, shortcut, focus,
+  return { render: launcher, shortcut, focus, unpinned,
     pinned: (item: Entry) => !!item.app || !unpinned.has(item.node?.id ?? item.key),
   };
 }

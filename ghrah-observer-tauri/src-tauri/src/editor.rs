@@ -25,6 +25,7 @@ pub fn authorize(window: &WebviewWindow, desktop: &Url) -> std::result::Result<(
                 .window("main")
                 .local(false)
                 .remote(desktop.origin().ascii_serialization())
+                .permission("desktop-window")
                 .permission("editor-documents"),
         )
         .map_err(|e| e.to_string())
