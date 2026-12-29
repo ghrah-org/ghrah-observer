@@ -11,7 +11,7 @@ use std::{
 };
 use tauri::{Manager, WebviewWindow};
 
-pub struct Instance(String);
+pub struct Instance(pub(crate) String);
 
 impl Instance {
     pub fn new(source: &Source) -> Self {

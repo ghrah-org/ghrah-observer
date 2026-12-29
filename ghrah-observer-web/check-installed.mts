@@ -37,6 +37,8 @@ async function check(url: string) {
     const errors: string[] = [];
     page.on("pageerror", error => errors.push(error.message));
     for (const [path, asset] of Object.entries({
+      ...Object.fromEntries([...resources.keys()].filter(path => path.startsWith("web/shell/") &&
+        /\.(webp|json|txt)$/.test(path)).map(path => [path.slice(3), path.slice(4)])),
       "/": "shell/index.html", "/desktop": "shell/index.html",
       "/shell/app.js": "shell/app.js", "/shell/vue.js": "shell/vue.js",
       "/shell/style.css": "shell/style.css", "/shell/theme.css": "theme/theme.css",

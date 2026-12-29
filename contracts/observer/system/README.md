@@ -4,8 +4,10 @@
 
 | 包 | 版本和修订 | 直接依赖 | 安装内容 |
 | --- | --- | --- | --- |
-| [ghrah-observer-backend](../../../ghrah-observer-backend/ghrah/recipe.toml) | 0.1.0-alpha.0 / 10 | ghrah-kernel 0.1.0-alpha.0，最低修订 4 | wheel 0.1.0a0、[服务声明](../../../ghrah-observer-backend/observer.toml) |
-| [ghrah-observer](../../../ghrah/observer-web.toml) | 0.3.0-alpha.0 / 14 | ghrah-observer-backend 0.1.0-alpha.0，最低修订 8 | `shell` 导出四个文件，`style` 导出 theme.css 和 tokens.json |
+| [ghrah-observer-backend](../../../ghrah-observer-backend/ghrah/recipe.toml) | 0.1.0-alpha.0 / 12 | ghrah-kernel 0.1.0-alpha.0，最低修订 4 | wheel 0.1.0a0、[服务声明](../../../ghrah-observer-backend/observer.toml) |
+| [ghrah-observer](../../../ghrah/observer-web.toml) | 0.3.0-alpha.0 / 17 | ghrah-observer-backend 0.1.0-alpha.0，最低修订 12 | `shell` 导出四个基础文件、六对壁纸与缩略图、清单及许可，`style` 导出 theme.css 和 tokens.json |
+
+壳修订 17 在桌面设置中提供六张离线壁纸，首次使用显示蓝境，已有背景选择继续有效。每张图可分别选择铺满或完整显示。恢复默认不会重置 Dock。后端修订 12 仅按发行清单提供内置图片、来源和许可。浏览器在同源 IndexedDB 中保存选择，原生桌面使用[宿主 0.3.0-alpha.6](../../../ghrah-observer-tauri/README.md#桌面偏好)的实例存储。旧宿主只在当前页面切换背景。
 
 后端修订 10 和壳修订 7 支持[本机目录选择](../README.md#选择本机目录)。升级壳后再启用对应的组合配置。
 

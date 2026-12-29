@@ -53,10 +53,11 @@ def _build(name: str, source: str | None, work: Path, output: Path) -> dict:
     control = folder / "packages" / name / "control"
     meta = json.loads((control / "package.json").read_bytes())
     files = json.loads((control / "files.json").read_bytes())
-    if meta["id"] != name or meta["target"] != TARGET or meta["license"] != "Apache-2.0":
+    license_id = "Apache-2.0" if name == BACKEND else "Apache-2.0 AND CC0-1.0"
+    if meta["id"] != name or meta["target"] != TARGET or meta["license"] != license_id:
         raise ValueError(f"{name} 身份或许可证异常")
     dependency = "ghrah-kernel" if name == BACKEND else BACKEND
-    minimum = 4 if name == BACKEND else 8
+    minimum = 4 if name == BACKEND else 12
     if meta["requires"] != [{"id": dependency, "version": "=0.1.0-alpha.0", "revision": minimum}]:
         raise ValueError(f"{name} 运行依赖与交付基线不符")
     for item in files:
@@ -72,8 +73,20 @@ def _build(name: str, source: str | None, work: Path, output: Path) -> dict:
 
 
 def _verify_web(package: dict, work: Path) -> None:
+    gallery = ROOT / "ghrah-observer-web/src/wallpapers"
+    pictures = json.loads((gallery / "wallpapers.json").read_bytes())
+    assets = ["wallpapers.json", "CC0-1.0.txt"]
+    for item in pictures:
+        for tag in ("", "-small"):
+            name = f"wall-{item['id']}{tag}.webp"
+            if (
+                _sha(work / SHELL / "stage/web/shell" / name)
+                != item["thumbnailSha256" if tag else "sha256"]
+            ):
+                raise ValueError(f"壁纸与署名清单不一致：{name}")
+            assets.append(name)
     members = {
-        "web/shell/": ("shell", ["app.js", "style.css", "index.html", "vue.js"]),
+        "web/shell/": ("shell", ["app.js", "style.css", "index.html", "vue.js", *assets]),
         "web/theme/": ("style", ["theme.css", "tokens.json"]),
     }
     expected = {path + file for path, (_, files) in members.items() for file in files}

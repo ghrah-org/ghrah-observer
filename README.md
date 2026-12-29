@@ -76,6 +76,8 @@ GHRAH_CHAIN_ACCEPTANCE_GENERATION="$GENERATION" \
 
 ## 许可与署名
 
+内置壁纸选自 Fedora [30](https://github.com/fedoradesign/backgrounds/blob/v30.1.2/Attribution-Extras) 和 [31](https://github.com/fedoradesign/backgrounds/blob/v31.0.4/Attribution-Extras) 的扩展图库，六张作品均为 [CC0 1.0](LICENSES/CC0-1.0.txt)。[清单](ghrah-observer-web/src/wallpapers/wallpapers.json)逐项列出作者、原作、授权记录和摘要。使用 FFmpeg 的 Lanczos 缩放和 libwebp 编码，将原始 JPEG 等比生成为宽 3840 和 400 像素的两份 WebP，质量参数分别为 86 和 78。构建在本机核对副本摘要，无需下载。
+
 本仓项目源码采用 [Apache-2.0](LICENSE)。[REUSE.toml](REUSE.toml) 沿用原仓的版权声明，文件头和相邻 `.license` 文件中的明确标注优先。外部依赖和随附材料各自保留上游许可。
 
 迁仓时的 Git 作者署名包括 chenxya、AndrewY。完整贡献记录见 `git log`。此处按历史记录致谢，版权归各自权利人所有。
