@@ -5,7 +5,11 @@
 | 包 | 版本和修订 | 直接依赖 | 安装内容 |
 | --- | --- | --- | --- |
 | [ghrah-observer-backend](../../../ghrah-observer-backend/ghrah/recipe.toml) | 0.1.0-alpha.0 / 12 | ghrah-kernel 0.1.0-alpha.0，最低修订 4 | wheel 0.1.0a0、[服务声明](../../../ghrah-observer-backend/observer.toml) |
-| [ghrah-observer](../../../ghrah/observer-web.toml) | 0.3.0-alpha.0 / 18 | ghrah-observer-backend 0.1.0-alpha.0，最低修订 12 | `shell` 导出四个基础文件、六对壁纸与缩略图、清单及许可，`style` 导出 theme.css 和 tokens.json |
+| [ghrah-observer](../../../ghrah/observer-web.toml) | 0.3.0-alpha.0 / 19 | ghrah-observer-backend 0.1.0-alpha.0，最低修订 12 | `shell` 导出四个基础文件、六对壁纸与缩略图、清单及许可，`style` 导出 theme.css 和 tokens.json |
+
+壳修订 19 可以在「桌面设置 → 桌面小组件」开启月历。点击箭头翻月，点「今天」返回本月。拖动月份移动，拖动任一底角调整大小。键盘用户可聚焦月份或底角，用方向键逐次调整 16 像素，按住 Shift 调整 32 像素。Esc 取消当前拖动。在设置中可分别恢复位置和尺寸，关闭月历会保留布局。
+
+浏览器按同源保存开关、相对位置和尺寸。月历会避开快捷方式和 Dock，窗口变窄时临时缩小。原生桌面使用[宿主 0.3.0-alpha.7](../../../ghrah-observer-tauri/README.md#桌面偏好)在同一实例恢复布局，旧宿主仅在当前页生效。月历使用本机日期，不读取日程。
 
 壳修订 18 在「我的壁纸」中增加个人照片。选择不超过 25 MiB 和 6000 万像素的静态 JPEG、PNG 或 WebP，预览后点「设为壁纸」才会保存。相同文件改名后再次导入会复用已有副本。移除当前照片会回到默认图，不会删除原件。个人图库不经过后端，也不会给应用或 Agent 授予文件权限。浏览器按当前配置和同源地址保存，清除站点数据或关闭隐私窗口会移除图库。同源页面共享这一存储范围。原生图库需使用宿主 0.3.0-alpha.6。
 

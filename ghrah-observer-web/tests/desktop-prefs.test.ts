@@ -11,7 +11,8 @@ function memory() {
   };
 }
 const key = buildStorageKey();
-const defaults = { autoHide: true, compact: false, shortcuts: true, unpinned: [], scene: "dawn" };
+const defaults = { calendarVisible: false, calendarLayout: { x: 1, y: 0, width: 264, height: 264 },
+  autoHide: true, compact: false, shortcuts: true, unpinned: [], scene: "dawn" };
 
 test("匿名分区与具名分区互不冲突", () => {
   assert.equal(key, "observer:desktop-prefs:v1:anon");
@@ -118,4 +119,27 @@ test("已安装程序和 Web 应用换发布标识后仍用原来的固定偏好
   assert.equal(pinKey(entry), pinKey({ key: "new", title: "编辑器", node: { ...node, publication: "new" } }));
   assert.notEqual(pinKey(entry), pinKey({ ...entry, node: { ...node, component: "browser" } }));
   assert.notEqual(pinKey(entry), pinKey(program));
+});
+
+test("旧宿主临时使用月历，新宿主只写本实例，浏览器的布局不受影响", async () => {
+  const calls: unknown[] = [];
+  const layout = { x: .125, y: .75, width: 240, height: 300 };
+  const env = { localStorage: memory(), sessionStorage: memory(), __GHRAH_DESKTOP_PREFS__: 1,
+    __TAURI_INTERNALS__: { async invoke(_: string, { patch }: { patch: unknown }) {
+      calls.push(patch);
+      return {};
+    } },
+  };
+  env.localStorage.setItem(key, JSON.stringify({ calendarVisible: true, calendarLayout: layout }));
+  const old = await openPreferences(env);
+  assert.equal(old.initial.calendarVisible, false);
+  assert.equal(old.temporaryWidgets, true);
+  await old.save({ calendarVisible: true });
+  await old.save({ compact: true, calendarLayout: layout });
+  assert.deepEqual(calls, [null, { compact: true }]);
+  const current = await openPreferences({ ...env, __GHRAH_WIDGETS__: 1 });
+  assert.equal(current.temporaryWidgets, false);
+  await current.save({ calendarLayout: layout });
+  assert.deepEqual(calls.at(-1), { calendarLayout: layout });
+  assert.deepEqual(JSON.parse(env.localStorage.getItem(key)!), { calendarVisible: true, calendarLayout: layout });
 });

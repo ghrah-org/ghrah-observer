@@ -109,3 +109,67 @@ export function resizeFlowWidget(
     height: Math.round(clamp(current.height + dy, minH, maxH)),
   };
 }
+
+export interface WidgetLayout extends WidgetPoint, WidgetSize {}
+export const calendarDefault: WidgetLayout = { x: 1, y: 0, width: 264, height: 264 };
+export const calendarMin = getWidgetMinSize(0);
+
+export function readLayout(value: unknown, defaults: WidgetLayout, minimum: WidgetSize): WidgetLayout {
+  const data = value && typeof value === "object" ? value as Partial<WidgetLayout> : {};
+  function unit(key: keyof WidgetPoint) {
+    const n = data[key];
+    return typeof n === "number" && Number.isFinite(n) ? clampUnit(n) : defaults[key];
+  }
+  function pixels(key: keyof WidgetSize) {
+    const n = data[key];
+    return typeof n === "number" && n > 0 && n <= 65535 ? Math.max(minimum[key], Math.round(n)) : defaults[key];
+  }
+  return { x: unit("x"), y: unit("y"), width: pixels("width"), height: pixels("height") };
+}
+
+/** 适配小屏时只裁定显示矩形，不回写用户在大屏上选定的尺寸。 */
+export function widgetRect(layout: WidgetLayout, area: WidgetArea): WidgetRect {
+  const width = Math.min(layout.width, area.width);
+  const height = Math.min(layout.height, area.height);
+  return {
+    width, height,
+    left: Math.round(layout.x * (area.width - width)),
+    top: Math.round(layout.y * (area.height - height)),
+  };
+}
+
+export type WidgetHandle = "move" | "sw" | "se";
+
+export function adjustWidget(layout: WidgetLayout, area: WidgetArea, min: WidgetSize,
+  handle: WidgetHandle, dx: number, dy: number): WidgetLayout {
+  const rect = widgetRect(layout, area);
+  dx = Math.round(dx);
+  dy = Math.round(dy);
+  if (handle === "move") {
+    const { x, y } = pointFromRect(rect.left + dx, rect.top + dy, rect.width, rect.height, area);
+    return { ...layout,
+      x: dx && rect.width < area.width ? x : layout.x,
+      y: dy && rect.height < area.height ? y : layout.y,
+    };
+  }
+  // 左侧手柄在镜像坐标中缩放，使右上角固定。靠右摆放时也能向左拉宽。
+  const left = handle === "sw" ? area.width - rect.left - rect.width : rect.left;
+  const { size, point } = resizeAnchoredWidget({ ...rect, left }, handle === "sw" ? -dx : dx, dy, min, area);
+  return {
+    x: size.width === rect.width ? layout.x : handle === "sw" ? 1 - point.x : point.x,
+    y: size.height === rect.height ? layout.y : point.y,
+    width: size.width === rect.width ? layout.width : size.width,
+    height: size.height === rect.height ? layout.height : size.height,
+  };
+}
+
+export function resetWidgetSize(layout: WidgetLayout, defaults: WidgetSize, area: WidgetArea): WidgetLayout {
+  const rect = widgetRect(layout, area);
+  const width = Math.min(defaults.width, area.width);
+  const height = Math.min(defaults.height, area.height);
+  const point = pointFromRect(rect.left, rect.top, width, height, area);
+  return { width: defaults.width, height: defaults.height,
+    x: width === area.width || layout.x === 1 ? layout.x : point.x,
+    y: height === area.height || layout.y === 1 ? layout.y : point.y,
+  };
+}

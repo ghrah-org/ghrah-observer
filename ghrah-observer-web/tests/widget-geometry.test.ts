@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  adjustWidget, calendarDefault, calendarMin, readLayout, resetWidgetSize, widgetRect,
   getWidgetMinSize,
   pointFromRect,
   resizeAnchoredWidget,
@@ -73,5 +74,31 @@ describe("widget-geometry", () => {
     assert.deepEqual(narrowAnchored.size, { width: 190, height: 200 });
     assert.deepEqual(narrowAnchored.point, { x: 0, y: 0 });
     assert.deepEqual(pointFromRect(0, 0, 200, 200, { width: 200, height: 200 }), { x: 0, y: 0 });
+  });
+});
+
+describe("月历与工作区", () => {
+  const area = { width: 1080, height: 650 };
+  it("缩屏不修改偏好，沿可移动方向拖动不丢失另一轴位置", () => {
+    const narrow = { width: 192, height: 450 };
+    const start = { ...calendarDefault, x: .5, y: 1 };
+    assert.deepEqual(widgetRect(start, narrow), { left: 0, top: 186, width: 192, height: 264 });
+    const moved = adjustWidget(start, narrow, calendarMin, "move", 50, -50);
+    assert.equal(moved.x, .5);
+    assert.equal(widgetRect(moved, area).width, 264);
+    assert.equal(widgetRect(moved, narrow).top, 136);
+    assert.deepEqual(adjustWidget(start, narrow, calendarMin, "sw", 10, 0), start);
+  });
+  it("钳制边界和非法值，缩放不漂移", () => {
+    assert.deepEqual(readLayout({ x: 4, y: -1, height: Infinity, width: -50 }, calendarDefault, calendarMin), calendarDefault);
+    const layout = readLayout({ width: 50, height: 8 }, calendarDefault, calendarMin);
+    assert.deepEqual(layout, { x: 1, y: 0, ...calendarMin });
+    const full = adjustWidget(layout, area, calendarMin, "sw", -2000, 2000);
+    assert.deepEqual(widgetRect(full, area), { left: 0, top: 0, ...area });
+    const next = adjustWidget(calendarDefault, area, calendarMin, "sw", -30, 80);
+    assert.deepEqual(next, { ...calendarDefault, width: 294, height: 344 });
+    const moved = adjustWidget(next, area, calendarMin, "move", -80, 20);
+    assert.deepEqual(widgetRect(resetWidgetSize(moved, calendarDefault, area), area),
+      { left: 706, top: 20, width: 264, height: 264 });
   });
 });
