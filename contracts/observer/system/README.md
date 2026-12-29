@@ -5,9 +5,13 @@
 | 包 | 版本和修订 | 直接依赖 | 安装内容 |
 | --- | --- | --- | --- |
 | [ghrah-observer-backend](../../../ghrah-observer-backend/ghrah/recipe.toml) | 0.1.0-alpha.0 / 10 | ghrah-kernel 0.1.0-alpha.0，最低修订 4 | wheel 0.1.0a0、[服务声明](../../../ghrah-observer-backend/observer.toml) |
-| [ghrah-observer](../../../ghrah/observer-web.toml) | 0.3.0-alpha.0 / 11 | ghrah-observer-backend 0.1.0-alpha.0，最低修订 8 | `shell` 导出四个文件，`style` 导出 theme.css 和 tokens.json |
+| [ghrah-observer](../../../ghrah/observer-web.toml) | 0.3.0-alpha.0 / 14 | ghrah-observer-backend 0.1.0-alpha.0，最低修订 8 | `shell` 导出四个文件，`style` 导出 theme.css 和 tokens.json |
 
 后端修订 10 和壳修订 7 支持[本机目录选择](../README.md#选择本机目录)。升级壳后再启用对应的组合配置。
+
+壳修订 14 支持保存 Dock 自动收起、紧凑模式、桌面快捷方式、应用固定状态和内置背景。浏览器在当前配置的同源站点存储中保存，清除站点数据会移除设置。旧标签页中的两个 Dock 开关只在新设置缺项时迁移。运行中的应用仍临时显示在 Dock 中，退出应用不会改变固定状态。
+
+原生桌面需配合[宿主 0.3.0-alpha.5](../../../ghrah-observer-tauri/README.md#桌面偏好)才能跨端口恢复。旧宿主保留当前标签页的 Dock 设置。存储不可用时仍可调整当前桌面，设置页会说明保存失败。
 
 壳修订 10 支持宿主 SDK 0.4.0 的可选桌面和会话接口。修订 11 可配合 Linux 原生宿主 0.3.0-alpha.4 使用[融合顶栏](../../../ghrah-observer-tauri/README.md#桌面顶栏)。两项均可独立降级。
 

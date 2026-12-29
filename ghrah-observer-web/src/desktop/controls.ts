@@ -1,5 +1,6 @@
 import { h, onMounted, onUnmounted, ref } from "vue";
 import type { Actions, Entry } from "./entries.ts";
+import type { usePreferences } from "./preferences.ts";
 import { useLauncher } from "./launcher.ts";
 import { useTray } from "./tray.ts";
 import { dock } from "./dock.ts";
@@ -8,11 +9,12 @@ import { icon } from "./art.ts";
 import { t } from "./locale.ts";
 
 /** 只协调互斥弹层、外部点击和焦点归还，不写入应用或窗口状态。 */
-export function useControls(actions: Actions, canHide: () => boolean, focusWindow: () => void) {
+export function useControls(actions: Actions, canHide: () => boolean, focusWindow: () => void,
+  settings: ReturnType<typeof usePreferences>) {
   const panel = ref<"launcher" | "tray" | null>(null);
   const visibility = useDockVisibility(canHide, () => panel.value === "launcher");
   let trigger: HTMLElement | null = null;
-  const launcher = useLauncher(actions, dismiss);
+  const launcher = useLauncher(actions, dismiss, settings.unpinned, settings.failed);
   const bar = useTray(actions, dismiss);
   function dismiss() {
     if (!panel.value) return;

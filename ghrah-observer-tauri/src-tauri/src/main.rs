@@ -4,6 +4,7 @@ mod chrome;
 mod connection;
 mod editor;
 mod platform;
+mod preferences;
 use platform::STARTUP;
 
 use connection::Connection;
@@ -319,6 +320,7 @@ fn main() -> tauri::Result<()> {
         .invoke_handler(tauri::generate_handler![
             editor::pick_directory,
             chrome::desktop_window,
+            preferences::desktop_preferences,
             editor::editor_open,
             editor::editor_save,
             editor::editor_release
@@ -338,6 +340,7 @@ fn main() -> tauri::Result<()> {
             let menu = menu.item(&desktop).build()?;
             let state = Arc::new(Mutex::new(State::default()));
             app.manage(state.clone());
+            if let Some(instance) = source.as_ref() { app.manage(preferences::Instance::new(instance)); }
             let allowed = state.clone();
             let page = state.clone();
             let (tx, rx) = mpsc::channel();
@@ -345,6 +348,7 @@ fn main() -> tauri::Result<()> {
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .visible(!smoke && !verify).title(if welcome { "ghrah Desktop" } else { "ghrah · 正在连接" }).inner_size(1180.0, 800.0).min_inner_size(820.0, 540.0)
                 .initialization_script(chrome::initialization())
+                .initialization_script("window.__GHRAH_DESKTOP_PREFS__ = 1;")
                 .disable_drag_drop_handler()
                 .initialization_script("window.__GHRAH_EDITOR__ = true; window.__GHRAH_DIRECTORY_PICKER__ = 1;")
                 .on_new_window(|_, _| NewWindowResponse::Deny)

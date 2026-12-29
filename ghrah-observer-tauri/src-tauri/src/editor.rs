@@ -26,6 +26,7 @@ pub fn authorize(window: &WebviewWindow, desktop: &Url) -> std::result::Result<(
                 .local(false)
                 .remote(desktop.origin().ascii_serialization())
                 .permission("desktop-window")
+                .permission("desktop-preferences")
                 .permission("editor-documents")
                 .permission("directory-picker"),
         )

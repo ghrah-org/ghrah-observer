@@ -1,10 +1,11 @@
-import { computed, defineComponent, Fragment, h, reactive, Teleport, watch } from "vue";
+import { computed, defineComponent, Fragment, h, reactive, Teleport, watch, type PropType } from "vue";
 import { createHost } from "../host.ts";
 import { useViews } from "../views.ts";
 import { useControls } from "./controls.ts";
 import { useEntries, type Entry } from "./entries.ts";
 import { application } from "./frame.ts";
 import { language, t } from "./locale.ts";
+import type { PreferenceStore } from "./desktop-prefs.ts";
 import { usePreferences } from "./preferences.ts";
 import { directoryPicker, textFiles } from "./files.ts";
 import type { MountHost } from "../view-host.ts";
@@ -83,7 +84,7 @@ function useContent(session: Session, loans: ReturnType<typeof useLoans>, select
   });
 }
 
-function useDesktop() {
+function useDesktop(store: PreferenceStore) {
   const session = useSession(() => window.confirm(t.restart));
   const apps = computed(() => session.snapshot.value?.apps ?? []);
   const windows = computed(() => session.snapshot.value?.windows ?? []);
@@ -98,7 +99,7 @@ function useDesktop() {
       if (!item.app.native) session.send({ action: "show", target: item.app.id });
     } else session.send({ action: "launch", target: item.key });
   }
-  const settings = usePreferences();
+  const settings = usePreferences(store);
   const controls = useControls({
     open,
     canExit: item => session.writable.value && !waiting(item.app?.session?.exit),
@@ -117,13 +118,14 @@ function useDesktop() {
   }, () => settings.autoHide.value && !!wm.front.value, () => {
     const front = wm.front.value && wm.lookup(wm.front.value);
     if (front) wm.focus(front);
-  });
+  }, settings);
   return { session, wm, entries, controls, selected, windows, settings };
 }
 
 export const Desktop = defineComponent({
-  setup() {
-    const { session, wm, entries, controls, selected, windows, settings } = useDesktop();
+  props: { preferences: { type: Object as PropType<PreferenceStore>, required: true } },
+  setup(props) {
+    const { session, wm, entries, controls, selected, windows, settings } = useDesktop(props.preferences);
     const loans = useLoans(session);
     const labels = reactive(new Map<string, string>());
     const Content = useContent(session, loans, selected, labels);
