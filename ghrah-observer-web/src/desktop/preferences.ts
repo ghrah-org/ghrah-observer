@@ -1,26 +1,29 @@
-import { computed, h, ref, watch } from "vue";
+import { computed, h, reactive, ref, watch } from "vue";
 import { t } from "./locale.ts";
 import { landscape } from "./art.ts";
+import { scenes, type PreferenceStore } from "./desktop-prefs.ts";
 
-// 与当前桌面标签页一起保留。禁用站点存储时仍可调整本页布局。
-function dockOption(key: string, initial: boolean) {
-  const state = ref(initial);
-  try {
-    const value = sessionStorage.getItem(key);
-    if (value === "true" || value === "false") state.value = value === "true";
-    watch(state, next => {
-      try { sessionStorage.setItem(key, String(next)); } catch { /* 仅本页生效 */ }
-    });
-  } catch { /* 使用默认设置 */ }
-  return state;
-}
-
-export function usePreferences() {
-  const scene = ref(0);
-  const background = computed(() => landscape(scene.value));
-  const autoHide = dockOption("observer.dock.autoHide", true);
-  const compact = dockOption("observer.dock.compact", false);
-  const shortcuts = ref(true);
+export function usePreferences(store: PreferenceStore) {
+  const { initial } = store;
+  const scene = ref(initial.scene);
+  const background = computed(() => landscape(scenes.indexOf(scene.value)));
+  const autoHide = ref(initial.autoHide);
+  const compact = ref(initial.compact);
+  const shortcuts = ref(initial.shortcuts);
+  const unpinned = reactive(new Set(initial.unpinned));
+  const failed = ref(store.failed);
+  function save(patch: Parameters<PreferenceStore["save"]>[0]) {
+    void store.save(patch).then(ok => { failed.value = !ok; });
+  }
+  watch(autoHide, value => save({ autoHide: value }));
+  watch(compact, value => save({ compact: value }));
+  watch(shortcuts, value => save({ shortcuts: value }));
+  watch(scene, value => save({ scene: value }));
+  watch(() => [...unpinned], value => save({ unpinned: value }));
+  function notice() {
+    return h("small", { role: "status" }, failed.value ? t.notSaved :
+      store.legacy ? t.legacy : store.native ? t.localInstance : t.local);
+  }
   function option(label: string, state: typeof compact, hint?: string) {
     return h("label", [h("span", [label, hint && h("small", hint)]), h("input", {
       "aria-label": label,
@@ -30,15 +33,15 @@ export function usePreferences() {
   function render() {
     return h("div", { class: "obs-settings" }, [
       h("h2", t.wallpaper),
-      h("div", { class: "obs-scenes" }, [t.dawn, t.sunset, t.night].map((label, i) =>
+      h("div", { class: "obs-scenes" }, scenes.map((name, i) =>
         h("button", {
-          "aria-pressed": scene.value === i, onClick: () => { scene.value = i; },
-        }, [h("span", { class: "obs-swatch obs-scene-" + i }), label]))),
+          "aria-pressed": scene.value === name, onClick: () => { scene.value = name; },
+        }, [h("span", { class: "obs-swatch obs-scene-" + i }), t[name]]))),
       option(t.autoHide, autoHide, t.dockHint),
       option(t.compact, compact),
       option(t.showShortcuts, shortcuts),
-      h("small", t.local),
+      notice(),
     ]);
   }
-  return { render, autoHide, compact, shortcuts, background };
+  return { render, autoHide, compact, shortcuts, background, unpinned, failed };
 }
