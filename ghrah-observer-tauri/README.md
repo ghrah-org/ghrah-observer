@@ -2,6 +2,12 @@
 
 新 Linux 桌面由系统包管理器安装、升级和卸载。外部启动器仅用于尚未迁移的旧实例和 Windows。接管、预览和出错后的命令见[使用说明](../README.md#已安装桌面的独立更新预览版)。
 
+## 桌面顶栏
+
+Linux 宿主 0.3.0-alpha.4 配合壳修订 11，可在已授权的主窗口 `/desktop` 中拖动顶栏、双击切换最大化，或从右侧打开原生菜单、最小化、还原和关闭窗口。切换页面或实例失联会恢复系统装饰。目录选择仍由应用单独申请，选中目录后还需确认访问权限。
+
+浏览器、旧版壳、旧宿主以及未经验收的 macOS 和 Windows 保留系统标题栏。窗口命令仅向当前本机桌面开放，不属于应用宿主 SDK。
+
 ## 导出制品
 
 在仓库根使用 Python 3.15.2 和 uv。下例导出 Linux 版本。Windows 在相同的锁定工作区使用 `--features windows-bundle --target x86_64-pc-windows-gnu` 编译，平台参数改成 `windows-x86_64`，原生输出目录为 `ghrah-observer-tauri/target/x86_64-pc-windows-gnu/release`。跨平台时务必使用目标平台的原生运行目录。

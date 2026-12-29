@@ -297,3 +297,13 @@
 .obs-screen canvas { display: block; height: auto; touch-action: none; outline-offset: -2px; }
 .obs-screen canvas[hidden] { display: none; }
 .obs-display footer { padding: 5px 12px; font-size: 12px; text-align: center; }
+
+.obs-bar[data-chrome] { user-select: none; }
+.obs-bar[data-chrome="mac"] { padding-left: 86px; }
+.obs-bar[data-chrome="custom"] { padding-right: 0; }
+.obs-bar .obs-window-controls { height: 100%; display: flex; flex: none; }
+.obs-bar .obs-window-controls button { width: 42px; border-radius: 0; }
+.obs-bar .obs-window-controls button:last-child:hover { background: #c42b1c; color: white; }
+@media (max-width: 940px) {
+  .obs-bar[data-chrome] > span, .obs-bar[data-chrome] > time { display: none; }
+}
