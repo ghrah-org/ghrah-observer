@@ -4,37 +4,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  buildWidgetPositionsKey,
-  buildWidgetSizesKey,
+  adjustWidget, calendarDefault, calendarMin, readLayout, resetWidgetSize, widgetRect,
   getWidgetMinSize,
-  loadWidgetPositions,
-  loadWidgetSizes,
   pointFromRect,
   resizeAnchoredWidget,
   resizeFlowWidget,
-  saveWidgetPositions,
-  saveWidgetSizes,
   WIDGET_MIN_SIZES,
-  type WidgetStorageReader,
-  type WidgetStorageWriter,
 } from "../src/desktop/widget-geometry.ts";
-
-interface MemoryStorage extends WidgetStorageReader, WidgetStorageWriter {
-  readonly data: Map<string, string>;
-}
-
-function createMemoryStorage(initial?: Record<string, string>): MemoryStorage {
-  const data = new Map<string, string>(initial ? Object.entries(initial) : undefined);
-  return {
-    data,
-    getItem(key: string): string | null {
-      return data.get(key) ?? null;
-    },
-    setItem(key: string, value: string): void {
-      data.set(key, value);
-    },
-  };
-}
 
 describe("widget-geometry", () => {
   it("provides content-based minimum sizes for all three widgets with fallback", () => {
@@ -45,73 +21,6 @@ describe("widget-geometry", () => {
     assert.ok(getWidgetMinSize(2).height > getWidgetMinSize(1).height);
     assert.ok(getWidgetMinSize(99).width > 0);
     assert.ok(getWidgetMinSize(99).height > 0);
-  });
-
-  it("isolates saved sizes and positions by account without collisions", () => {
-    const storage = createMemoryStorage();
-
-    assert.equal(saveWidgetSizes(undefined, { 0: { width: 320, height: 290 } }, storage), true);
-    assert.equal(saveWidgetSizes("anon", { 0: { width: 260, height: 250 } }, storage), true);
-    assert.equal(saveWidgetSizes("alice", { 2: { width: 340, height: 220 } }, storage), true);
-    assert.equal(saveWidgetSizes("bob", { 1: { width: 280, height: 160 } }, storage), true);
-
-    assert.deepEqual(loadWidgetSizes(undefined, 3, storage), { 0: { width: 320, height: 290 } });
-    assert.deepEqual(loadWidgetSizes("   ", 3, storage), { 0: { width: 320, height: 290 } });
-    assert.deepEqual(loadWidgetSizes("anon", 3, storage), { 0: { width: 260, height: 250 } });
-    assert.deepEqual(loadWidgetSizes("alice", 3, storage), { 2: { width: 340, height: 220 } });
-    assert.deepEqual(loadWidgetSizes("bob", 3, storage), { 1: { width: 280, height: 160 } });
-  });
-
-  it("stays compatible with legacy position-only storage and filters malformed entries", () => {
-    const posKey = buildWidgetPositionsKey("alice");
-    const sizeKey = buildWidgetSizesKey("alice");
-    const storage = createMemoryStorage({
-      [posKey]: JSON.stringify({
-        0: { x: 0.25, y: 0.5, extra: "legacy-ok" },
-        1: { x: "bad", y: 0.2 },
-        2: { x: 1.5, y: -0.2 },
-      }),
-    });
-
-    assert.deepEqual(loadWidgetPositions("alice", 3, storage), {
-      0: { x: 0.25, y: 0.5 },
-      2: { x: 1, y: 0 },
-    });
-    assert.deepEqual(loadWidgetSizes("alice", 3, storage), {});
-
-    storage.data.set(
-      sizeKey,
-      JSON.stringify({
-        0: { width: 120.4, height: 150.2 },
-        1: { width: -10, height: 140 },
-        2: { width: 300.6, height: 199.4 },
-      }),
-    );
-    assert.deepEqual(loadWidgetSizes("alice", 3, storage), {
-      0: getWidgetMinSize(0),
-      2: { width: 301, height: 199 },
-    });
-
-    storage.data.set(sizeKey, "{broken-json");
-    assert.deepEqual(loadWidgetSizes("alice", 3, storage), {});
-  });
-
-  it("handles storage read/write exceptions gracefully", () => {
-    const throwingReader: WidgetStorageReader = {
-      getItem(): string | null {
-        throw new Error("storage disabled");
-      },
-    };
-    const throwingWriter: WidgetStorageWriter = {
-      setItem(): void {
-        throw new Error("quota exceeded");
-      },
-    };
-
-    assert.deepEqual(loadWidgetPositions("u1", 3, throwingReader), {});
-    assert.deepEqual(loadWidgetSizes("u1", 3, throwingReader), {});
-    assert.equal(saveWidgetPositions("u1", { 0: { x: 0.1, y: 0.2 } }, throwingWriter), false);
-    assert.equal(saveWidgetSizes("u1", { 0: { width: 260, height: 250 } }, throwingWriter), false);
   });
 
   it("keeps top-left anchor stable and respects min/max bounds for anchored widgets", () => {
@@ -165,5 +74,31 @@ describe("widget-geometry", () => {
     assert.deepEqual(narrowAnchored.size, { width: 190, height: 200 });
     assert.deepEqual(narrowAnchored.point, { x: 0, y: 0 });
     assert.deepEqual(pointFromRect(0, 0, 200, 200, { width: 200, height: 200 }), { x: 0, y: 0 });
+  });
+});
+
+describe("月历与工作区", () => {
+  const area = { width: 1080, height: 650 };
+  it("缩屏不修改偏好，沿可移动方向拖动不丢失另一轴位置", () => {
+    const narrow = { width: 192, height: 450 };
+    const start = { ...calendarDefault, x: .5, y: 1 };
+    assert.deepEqual(widgetRect(start, narrow), { left: 0, top: 186, width: 192, height: 264 });
+    const moved = adjustWidget(start, narrow, calendarMin, "move", 50, -50);
+    assert.equal(moved.x, .5);
+    assert.equal(widgetRect(moved, area).width, 264);
+    assert.equal(widgetRect(moved, narrow).top, 136);
+    assert.deepEqual(adjustWidget(start, narrow, calendarMin, "sw", 10, 0), start);
+  });
+  it("钳制边界和非法值，缩放不漂移", () => {
+    assert.deepEqual(readLayout({ x: 4, y: -1, height: Infinity, width: -50 }, calendarDefault, calendarMin), calendarDefault);
+    const layout = readLayout({ width: 50, height: 8 }, calendarDefault, calendarMin);
+    assert.deepEqual(layout, { x: 1, y: 0, ...calendarMin });
+    const full = adjustWidget(layout, area, calendarMin, "sw", -2000, 2000);
+    assert.deepEqual(widgetRect(full, area), { left: 0, top: 0, ...area });
+    const next = adjustWidget(calendarDefault, area, calendarMin, "sw", -30, 80);
+    assert.deepEqual(next, { ...calendarDefault, width: 294, height: 344 });
+    const moved = adjustWidget(next, area, calendarMin, "move", -80, 20);
+    assert.deepEqual(widgetRect(resetWidgetSize(moved, calendarDefault, area), area),
+      { left: 706, top: 20, width: 264, height: 264 });
   });
 });

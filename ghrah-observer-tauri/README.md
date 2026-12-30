@@ -2,6 +2,26 @@
 
 新 Linux 桌面由系统包管理器安装、升级和卸载。外部启动器仅用于尚未迁移的旧实例和 Windows。接管、预览和出错后的命令见[使用说明](../README.md#已安装桌面的独立更新预览版)。
 
+## 桌面顶栏
+
+Linux 宿主 0.3.0-alpha.4 配合壳修订 11，可在已授权的主窗口 `/desktop` 中拖动顶栏、双击切换最大化，或从右侧打开原生菜单、最小化、还原和关闭窗口。切换页面或实例失联会恢复系统装饰。目录选择仍由应用单独申请，选中目录后还需确认访问权限。
+
+浏览器、旧版壳、旧宿主以及未经验收的 macOS 和 Windows 保留系统标题栏。窗口命令仅向当前本机桌面开放，不属于应用宿主 SDK。
+
+## 桌面偏好
+
+宿主 0.3.0-alpha.8 与壳修订 25 支持专注计时与便签。当前本机桌面通过 `desktop_widgets` 按字段更新，宿主按系统用户和实例在应用数据目录 `desktop-widgets-v1` 下独立保存。旧宿主更新桌面偏好不会重写该文件。运行时保存截止时刻，暂停时保存毫秒余量。便签为本地明文，写入时检查长度，写回执不携带正文。组件隐藏或恢复布局只改相应字段，不写入计时或正文。
+
+宿主 0.3.0-alpha.7 与壳修订 19 支持按实例恢复月历。沿用 `desktop_preferences`，分别保存开关 `calendarVisible` 和布局 `calendarLayout`。布局包含横纵位置比例和以 CSS 像素表示的宽、高，松手时一起提交。旧宿主没有小组件存储标记，壳仅临时调整月历，Dock 和壁纸仍使用各自可用的存储。
+
+宿主 0.3.0-alpha.6 为壳修订 17 起的壁纸库提供 `desktop_wallpaper`。本机受信主窗口按图库标识操作，实例分区沿用桌面偏好的规则，存放在应用数据目录的 `wallpapers-v1` 下。切换时校验版本再替换索引。并发修改时保留先写入的一次，另一窗口需重新打开桌面。
+
+壳修订 18 可在预览后导入个人照片。宿主保存适屏 JPEG 副本和缩略图，不接收原文件路径。移走原图后仍可从「我的壁纸」切回，换实例则使用该实例自己的图库。恢复默认只切换背景，移除操作需确认。存储不可用时可以临时切换内置背景。
+
+原生宿主 0.3.0-alpha.5 配合壳修订 14，重开同一具名实例会恢复背景、桌面快捷方式、Dock 显示方式和固定状态。更换端口或安装代不影响恢复。不同系统用户、不同实例和受管桌面分别保存，浏览器里的设置另行保留。
+
+本机受信主窗口使用 `desktop_preferences` 读取或按字段更新。宿主根据启动来源选择应用数据目录下的 `desktop-prefs-v1` 文件，网页不能指定位置或切换实例。只保存显示选项和取消固定的入口名，写入失败保留原文件。旧版壳继续使用自身原有的存储方式。
+
 ## 导出制品
 
 在仓库根使用 Python 3.15.2 和 uv。下例导出 Linux 版本。Windows 在相同的锁定工作区使用 `--features windows-bundle --target x86_64-pc-windows-gnu` 编译，平台参数改成 `windows-x86_64`，原生输出目录为 `ghrah-observer-tauri/target/x86_64-pc-windows-gnu/release`。跨平台时务必使用目标平台的原生运行目录。
@@ -25,7 +45,7 @@ python3.15 -I -B scripts/export_desktop.py update --target tauri --platform "$pl
 | 对象 | 当前接口与限制 |
 | --- | --- |
 | 系统组合和 Web 资源 | 由工具链重放 ghrah 组合包。Observer 在已核实的回环地址提供 `/desktop`，编辑器按登记结果加载。运行计划和索引来自发行方 |
-| 原生宿主 | `--host-info` 输出版本与接口。宿主版本从 0.3.0-alpha.2 起支持 `--managed`。Windows x64 需要 WebView2，Linux x86_64 使用 WebKitGTK 4.1。由系统提供匹配的 JavaScriptCore、辅助程序和传递依赖。 |
+| 原生宿主 | `--host-info` 输出版本与接口。宿主版本从 0.3.0-alpha.2 起支持 `--managed`，从 0.3.0-alpha.3 起支持[本机目录选择](../contracts/observer/README.md#选择本机目录)。Windows x64 需要 WebView2，Linux x86_64 使用 WebKitGTK 4.1。由系统提供匹配的 JavaScriptCore、辅助程序和传递依赖。 |
 | 文件能力 1 | 通过 `window.__GHRAH_EDITOR__` 和 `editor_open`、`editor_save`、`editor_release` 提供。窗口仅向当前授权页签发文档令牌，导航后失效。接口样本见 [Observer 测试](../ghrah-observer-web/tests/files.test.ts) |
 | 基础环境 | 当前固定 CPython 3.15.2。原生解释器、uv、工具组和离线 wheel 池分别计算摘要，作为一个环境并排安装。候选版本为 ghrah-toolchain 0.3.0a7 和 mei 0.1.0a4，支持本地包更新 |
 | 原有安装代 | 保留 Windows 虚拟环境引用的 `pyvenv.cfg` 路径和 Linux 解释器链接目标。新安装代用选中的基础环境创建。需保留原整包和引用中的槽位 |

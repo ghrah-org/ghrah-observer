@@ -1,11 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
 //! 只在已授权的桌面壳挂载期间合并标题栏。启动页和旧版壳仍有系统控件。
-use crate::State;
+use crate::{State, editor};
 use std::sync::{Arc, Mutex};
 use tauri::WebviewWindow;
 
+// 新平台须先验证原生菜单、拖动、目录对话框和退出页面后的装饰恢复。
+pub const ENABLED: bool = cfg!(target_os = "linux");
+
+pub fn initialization() -> &'static str {
+    if !ENABLED {
+        ""
+    } else if cfg!(target_os = "macos") {
+        "window.__GHRAH_CHROME__ = 'mac';"
+    } else {
+        "window.__GHRAH_CHROME__ = 'custom';"
+    }
+}
+
 #[cfg(target_os = "macos")]
-pub fn decorate(window: &WebviewWindow, integrated: bool) -> tauri::Result<()> {
+fn decorate(window: &WebviewWindow, integrated: bool) -> tauri::Result<()> {
     // Transparent 保留系统标题栏的布局空间，Overlay 才允许 WebView 延伸到交通灯下。
     window.set_title_bar_style(if integrated {
         tauri::TitleBarStyle::Overlay
@@ -15,10 +28,10 @@ pub fn decorate(window: &WebviewWindow, integrated: bool) -> tauri::Result<()> {
 }
 
 #[cfg(not(target_os = "macos"))]
-pub fn decorate(window: &WebviewWindow, integrated: bool) -> tauri::Result<()> {
+fn decorate(window: &WebviewWindow, integrated: bool) -> tauri::Result<()> {
     if !integrated {
-        window.set_decorations(true)?;
-        return window.show_menu();
+        let restored = window.set_decorations(true);
+        return restored.and(window.show_menu());
     }
     window.hide_menu()?;
     if let Err(error) = window.set_decorations(false) {
@@ -28,27 +41,35 @@ pub fn decorate(window: &WebviewWindow, integrated: bool) -> tauri::Result<()> {
     Ok(())
 }
 
+pub fn restore(window: &WebviewWindow) {
+    if ENABLED && let Err(error) = decorate(window, false) {
+        eprintln!("恢复桌面系统装饰失败：{error}");
+    }
+}
+
+// 仅允许当前挂载操作窗口。导航时先撤回挂载，再由页面加载事件恢复系统装饰。
 #[tauri::command]
-pub async fn desktop_window(
+pub fn desktop_window(
     window: WebviewWindow,
     state: tauri::State<'_, Arc<Mutex<State>>>,
     action: String,
 ) -> Result<bool, &'static str> {
-    let url = window.url().map_err(|_| "expired")?;
-    if window.label() != "main"
-        || !state
-            .lock()
-            .unwrap()
-            .active
-            .as_ref()
-            .is_some_and(|c| c.desktop == url && c.allows(&url))
-    {
-        return Err("expired");
+    if !ENABLED {
+        return Err("unsupported");
+    }
+    editor::access(&window, &state)?;
+    if action != "attach" && !state.lock().unwrap().chrome_attached {
+        return Err("detached");
+    }
+    if action == "detach" {
+        // 恢复不应依赖窗口管理器是否能报告最大化状态。
+        decorate(&window, false).map_err(|_| "window")?;
+        state.lock().unwrap().chrome_attached = false;
+        return Ok(false);
     }
     let maximized = window.is_maximized().map_err(|_| "window")?;
     match action.as_str() {
         "attach" => decorate(&window, true),
-        "detach" => decorate(&window, false),
         "drag" => window.start_dragging(),
         "toggle" if maximized => window.unmaximize(),
         "toggle" => window.maximize(),
@@ -62,6 +83,9 @@ pub async fn desktop_window(
         _ => return Err("unsupported"),
     }
     .map_err(|_| "window")?;
+    if action == "attach" {
+        state.lock().unwrap().chrome_attached = true;
+    }
     Ok(if action == "toggle" {
         !maximized
     } else {

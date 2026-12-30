@@ -302,6 +302,21 @@ async def _events(
     return response
 
 
+# 仅允许发行图库里的只读文件。个人壁纸不经过服务端。
+_WALLPAPERS = {
+    f"wall-{name}{size}.webp"
+    for name in (
+        "blue-mystic",
+        "pink-house",
+        "i-see-stars",
+        "morning-at-sea",
+        "nature-mirror",
+        "phare-du-petit-minou",
+    )
+    for size in ("", "-small")
+} | {"wallpapers.json", "CC0-1.0.txt"}
+
+
 def application(
     registry: Registry,
     shell: Path,
@@ -330,6 +345,11 @@ def application(
 
     async def static(request: web.Request) -> web.FileResponse:
         asset = request.match_info["asset"]
+        if asset in _WALLPAPERS:
+            target = shell / asset
+            if target.is_symlink() or not target.is_file():
+                raise web.HTTPNotFound()
+            return web.FileResponse(target, headers=revalidate)
         if asset not in {"app.js", "style.css", "vue.js"}:
             raise web.HTTPNotFound()
         return web.FileResponse(shell / asset, headers=revalidate)

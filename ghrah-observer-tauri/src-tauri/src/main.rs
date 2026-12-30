@@ -4,6 +4,8 @@ mod chrome;
 mod connection;
 mod editor;
 mod platform;
+mod preferences;
+mod wallpaper;
 use platform::STARTUP;
 
 use connection::Connection;
@@ -215,6 +217,7 @@ impl Source {
 struct State {
     active: Option<Connection>,
     error: Option<String>,
+    chrome_attached: bool,
     documents: editor::Documents,
 }
 
@@ -316,7 +319,11 @@ fn main() -> tauri::Result<()> {
     });
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
+            editor::pick_directory,
             chrome::desktop_window,
+            preferences::desktop_preferences,
+            preferences::desktop_widgets,
+            wallpaper::desktop_wallpaper,
             editor::editor_open,
             editor::editor_save,
             editor::editor_release
@@ -336,28 +343,33 @@ fn main() -> tauri::Result<()> {
             let menu = menu.item(&desktop).build()?;
             let state = Arc::new(Mutex::new(State::default()));
             app.manage(state.clone());
+            if let Some(instance) = source.as_ref() { app.manage(preferences::Instance::new(instance)); }
             let allowed = state.clone();
             let page = state.clone();
             let (tx, rx) = mpsc::channel();
             app.set_menu(menu)?;
-            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()));
-            #[cfg(target_os = "macos")]
-            let window = window.hidden_title(true);
-            let platform = if cfg!(target_os = "macos") { "mac" } else { "custom" };
-            let window = window
+            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .visible(!smoke && !verify).title(if welcome { "ghrah Desktop" } else { "ghrah · 正在连接" }).inner_size(1180.0, 800.0).min_inner_size(820.0, 540.0)
+                .initialization_script(chrome::initialization())
+                .initialization_script("window.__GHRAH_DESKTOP_PREFS__ = 1;")
+                .initialization_script("window.__GHRAH_WIDGETS__ = 1;")
+                .initialization_script("window.__GHRAH_FOCUS_NOTE__ = 1;")
+                .initialization_script("window.__GHRAH_WALLPAPER__ = 1;")
                 .disable_drag_drop_handler()
-                .initialization_script(format!("window.__GHRAH_EDITOR__ = true; window.__GHRAH_CHROME__ = {platform:?};"))
+                .initialization_script("window.__GHRAH_EDITOR__ = true; window.__GHRAH_DIRECTORY_PICKER__ = 1;")
                 .on_new_window(|_, _| NewWindowResponse::Deny)
                 .on_navigation(move |url| {
                     let mut state = allowed.lock().unwrap();
                     let accepted = state.active.as_ref().map_or_else(|| startup(url), |c| c.allows(url));
-                    if accepted { state.documents = editor::Documents::default(); }
+                    if accepted {
+                        state.chrome_attached = false;
+                        state.documents = editor::Documents::default();
+                    }
                     accepted
                 })
                 .on_page_load(move |window, payload| {
                     if payload.event() != PageLoadEvent::Finished {
-                        let _ = chrome::decorate(&window, false);
+                        chrome::restore(&window);
                         return;
                     }
                     if verify {

@@ -2,7 +2,7 @@
 export type ObserverHostVersion = 1;
 
 /** 随服务发布声明交给组合方的桌面要求。未获准的必需能力会阻止启动。 */
-export type ObserverCapability = "tabs" | "offer" | "quote" | "textFiles";
+export type ObserverCapability = "tabs" | "offer" | "quote" | "textFiles" | "directoryPicker";
 
 export interface ObserverApplication {
   readonly title: string;
@@ -53,7 +53,7 @@ export interface ObserverOffer {
   appendQuote(text: string): boolean;
 }
 
-/** 业务应用向桌面 Agent 接管总线声明的单个可控动作规范。 */
+/** 应用声明的动作与风险提示。注册动作不等于用户授权执行。 */
 export interface ObserverDesktopActionSpec {
   readonly name: string;
   readonly title: string;
@@ -62,7 +62,7 @@ export interface ObserverDesktopActionSpec {
   readonly parameters?: Readonly<Record<string, string>>;
 }
 
-/** 业务应用执行桌面接管动作后的结构化回执，可附带撤销回调。 */
+/** 应用执行后的回执，可附带撤销回调。 */
 export interface ObserverDesktopActionResult {
   readonly ok: boolean;
   readonly summary: string;
@@ -70,7 +70,7 @@ export interface ObserverDesktopActionResult {
   readonly undo?: () => Promise<void> | void;
 }
 
-/** 业务应用挂载到桌面窗口后向通用接管总线注册的状态读取与控制契约。 */
+/** 由所在挂载注册的应用动作。宿主按实际来源校验身份、权限和目标。 */
 export interface ObserverDesktopAppControl {
   readonly appId: string;
   readonly title: string;
@@ -82,7 +82,7 @@ export interface ObserverDesktopAppControl {
   ): Promise<ObserverDesktopActionResult> | ObserverDesktopActionResult;
 }
 
-/** 任意桌面窗口向常驻 Subject Agent 助手发送的可预览上下文引用。 */
+/** 用户主动转交的草稿素材。来源字段仅供展示。 */
 export interface ObserverDesktopContextItem {
   readonly sourceApp: string;
   readonly sourceTitle: string;
@@ -91,7 +91,7 @@ export interface ObserverDesktopContextItem {
   readonly data?: ObserverJson;
 }
 
-/** Observer 桌面外壳向业务应用提供的通用桌面接管与跨窗上下文桥接接口。 */
+/** 只在桌面提供方就绪时交给获准的根应用。传递素材不触发发送。 */
 export interface ObserverDesktopBridge {
   registerApp(control: ObserverDesktopAppControl): () => void;
   sendContext(item: ObserverDesktopContextItem): void;
@@ -118,14 +118,17 @@ export interface ObserverTextFiles {
 }
 
 export interface ObserverHost {
+  /** 仅在宿主具备对应提供方时出现，旧版或普通页面可以省略。 */
+  readonly desktop?: ObserverDesktopBridge;
+  readonly session?: ObserverSession;
   /** 仅当前根挂载获得。缺省表示没有相应许可。 */
   readonly files?: ObserverTextFiles;
+  /** 在本机桌面选择目录，取消返回 undefined。路径本身不授予文件访问权限。 */
+  pickDirectory?(): Promise<string | undefined>;
   setTabLabel?(name?: string): void;
   /** 由桌面按当前挂载提供，组件卸载时须撤回本次接收端。 */
   readonly borrowed?: boolean;
   offer?(value: ObserverOffer): () => void;
-  /** 仅在多窗口桌面壳中提供，供业务应用接入通用 Agent 桌面接管协议。 */
-  readonly desktop?: ObserverDesktopBridge;
   /** 同一内容及其子树共享一个宿主。移动、保管与恢复不换宿主，普通页面无桌面内容标识。 */
   readonly contentId?: string;
   /** 当前内容的所在窗口是否接纳了一份外借 Room。 */
@@ -135,7 +138,6 @@ export interface ObserverHost {
   request(path: string, method?: "GET" | "POST", options?: ObserverRequestOptions): Promise<unknown>;
   upload(path: string, file: File, options?: ObserverUploadOptions): Promise<unknown>;
   readonly connection: ObserverConnection;
-  readonly session?: ObserverSession;
 }
 
 export interface ObserverUploadOptions {

@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { execFile, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
@@ -9,6 +9,13 @@ import { promisify } from "node:util";
 
 export const root = fileURLToPath(new URL("../../", import.meta.url));
 const execute = promisify(execFile);
+
+/** 从实际底边唤出，避免在 Dock 收起时误判应用入口已经撤回。 */
+export async function revealDock(page: Page) {
+  const desktop = (await page.locator(".obs-desktop").boundingBox())!;
+  await page.mouse.move(desktop.x + desktop.width / 2, desktop.y + desktop.height - 1);
+  await expect(page.getByRole("navigation", { name: "Dock" })).toHaveCSS("opacity", "1");
+}
 
 export async function writeAgentconfManifest(directory: string, database: string) {
   const manifest = join(directory, "test.toml");

@@ -27,7 +27,7 @@ test("创建已提交但连接中断，桌面可核对结果，普通页只在�
 
     const desktop = await context.newPage();
     await desktop.goto(url + "/desktop");
-    await desktop.getByRole("navigation", { name: "Dock" }).getByRole("button", { name: "Subject", exact: true }).click();
+    await desktop.getByRole("navigation", { name: "Dock" }).getByRole("button", { name: "Agent", exact: true }).click();
     const attempts: object[] = [];
     let committed: string | undefined;
     await page.route("**/api/subject/project/project-agent-create", async route => {

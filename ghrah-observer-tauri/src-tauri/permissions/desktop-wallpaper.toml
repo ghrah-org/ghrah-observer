@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+[[permission]]
+identifier = "desktop-wallpaper"
+description = "允许当前本机桌面按图库标识操作当前实例的本地壁纸副本。"
+commands.allow = ["desktop_wallpaper"]

@@ -41,7 +41,7 @@ test("手机竖屏的普通页和桌面窗口都能阅读 Room 并操作输入�
       await page.setViewportSize({ width: 360, height: 640 });
       await page.goto(url + route);
       if (route) {
-        await page.getByRole("navigation", { name: "Dock" }).getByRole("button", { name: "Subject" }).tap();
+        await page.getByRole("navigation", { name: "Dock" }).getByRole("button", { name: "Agent", exact: true }).tap();
       }
       await page.getByRole("button", { name: "手机项目", exact: true }).tap();
       await page.locator(".room-list-row").filter({ hasText: "需求讨论" }).tap();

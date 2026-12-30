@@ -5,6 +5,8 @@ import { DesktopGreeter } from "./desktop-greeter.ts";
 import { readDesktopPreferences } from "./desktop-theme.ts";
 import { Page } from "./page/page.ts";
 
+import { openPreferences } from "./desktop/desktop-prefs.ts";
+const preferences = location.pathname === "/desktop" ? await openPreferences(window) : undefined;
 const Root = defineComponent({
   setup() {
     const auth = useDesktopAuth();
@@ -36,7 +38,7 @@ const Root = defineComponent({
       }
       const sessionKey = auth.user.value?.user_id ?? "anonymous";
       return isDesktop
-        ? h(Desktop, { key: sessionKey, auth: auth.enabled.value ? auth : undefined })
+        ? h(Desktop, { preferences: preferences!, key: sessionKey, auth: auth.enabled.value ? auth : undefined })
         : h(Page, { key: sessionKey, auth });
     };
   },

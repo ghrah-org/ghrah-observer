@@ -1,12 +1,18 @@
-import { h, nextTick, reactive, ref } from "vue";
+import { h, nextTick, ref, type Ref } from "vue";
 import { icon } from "./art.ts";
 import { t } from "./locale.ts";
 import type { Entry, Actions } from "./entries.ts";
+import { preferences } from "./protocol.ts";
 import { badge } from "./badge.ts";
 
-export function useLauncher(actions: Actions, dismiss: () => void) {
+// Web 构件名和选装程序的登记名跨重启稳定，启动命令仍使用本次发布标识。
+export function pinKey(item: Entry) {
+  if (item.node) return item.node.component;
+  return item.key === preferences ? preferences : "@program:" + item.title;
+}
+
+export function useLauncher(actions: Actions, dismiss: () => void, unpinned: Set<string>, failed: Ref<boolean>) {
   const query = ref("");
-  const unpinned = reactive(new Set<string>());
   const search = ref<HTMLInputElement>();
   function focus() {
     query.value = "";
@@ -23,8 +29,7 @@ export function useLauncher(actions: Actions, dismiss: () => void) {
   }
 
   function launcherItem(item: Entry) {
-    // 偏好按入口名保存，启动命令始终使用当前发布标识。
-    const name = item.node?.id ?? item.key;
+    const name = pinKey(item);
     const pinned = !unpinned.has(name);
     const label = (pinned ? t.unpin : t.pin) + item.title;
     return h("div", { key: item.key }, [
@@ -50,11 +55,12 @@ export function useLauncher(actions: Actions, dismiss: () => void) {
           if (e.key === "Enter" && !e.isComposing && first && !actions.disabled(first)) open(first);
         },
       })]),
+      failed.value && h("small", { role: "status" }, t.notSaved),
       matched.length ? h("div", matched.map(launcherItem)) : h("p", t.noMatch),
     ]);
   }
 
-  return { render: launcher, shortcut, focus, unpinned,
-    pinned: (item: Entry) => !!item.app || !unpinned.has(item.node?.id ?? item.key),
+  return { render: launcher, shortcut, focus,
+    pinned: (item: Entry) => !!item.app || !unpinned.has(pinKey(item)),
   };
 }

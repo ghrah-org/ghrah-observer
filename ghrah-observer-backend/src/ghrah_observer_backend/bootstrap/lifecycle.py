@@ -74,6 +74,7 @@ async def run() -> None:
             lenders=lenders,
             hosts=hosts,
             files=components("desktop_files"),
+            directory_pickers=components("desktop_directory_pickers"),
         )
         registry = Registry(
             worker.caller,

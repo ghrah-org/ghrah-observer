@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: 2026 chenxya <chenxya@ghrah.org>
 // SPDX-License-Identifier: Apache-2.0
 
-import { buildStorageKey } from "./desktop-prefs.ts";
-
 export interface WidgetPoint {
   readonly x: number;
   readonly y: number;
@@ -23,9 +21,6 @@ export interface WidgetRect extends WidgetSize {
   readonly top: number;
 }
 
-export type WidgetStorageReader = Pick<Storage, "getItem">;
-export type WidgetStorageWriter = Pick<Storage, "setItem">;
-
 /** 各小组件按内容确定的最小尺寸（0: 月历，1: 专注，2: 便签）。 */
 export const WIDGET_MIN_SIZES: readonly WidgetSize[] = [
   { width: 204, height: 220 },
@@ -42,132 +37,9 @@ export const WIDGET_RESIZE_LARGE_STEP = 32;
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 const clampUnit = (value: number) => clamp(value, 0, 1);
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 /** 返回指定索引小组件的最小尺寸。 */
 export function getWidgetMinSize(index: number): WidgetSize {
   return WIDGET_MIN_SIZES[index] ?? FALLBACK_MIN_SIZE;
-}
-
-/** 构建按账号隔离的小组件位置存储键，保持与既有键名完全一致。 */
-export function buildWidgetPositionsKey(userId: string | undefined): string {
-  return `${buildStorageKey(userId)}:positions`;
-}
-
-/** 构建按账号隔离的小组件尺寸存储键。 */
-export function buildWidgetSizesKey(userId: string | undefined): string {
-  return `${buildStorageKey(userId)}:sizes`;
-}
-
-/** 读取已保存的小组件位置记录，忽略非法条目并兼容历史数据。 */
-export function loadWidgetPositions(
-  userId: string | undefined,
-  count: number,
-  storage: WidgetStorageReader,
-): Record<number, WidgetPoint> {
-  const result: Record<number, WidgetPoint> = {};
-  try {
-    const raw = storage.getItem(buildWidgetPositionsKey(userId));
-    if (typeof raw !== "string") return result;
-    const parsed: unknown = JSON.parse(raw);
-    if (!isRecord(parsed)) return result;
-    for (let i = 0; i < count; i += 1) {
-      const entry = parsed[String(i)];
-      if (!isRecord(entry)) continue;
-      const x = entry["x"];
-      const y = entry["y"];
-      if (typeof x === "number" && Number.isFinite(x) && typeof y === "number" && Number.isFinite(y)) {
-        result[i] = { x: clampUnit(x), y: clampUnit(y) };
-      }
-    }
-  } catch {
-    return {};
-  }
-  return result;
-}
-
-/** 保存小组件位置记录；存储不可用时返回 false。 */
-export function saveWidgetPositions(
-  userId: string | undefined,
-  positions: Readonly<Record<number, WidgetPoint>>,
-  storage: WidgetStorageWriter,
-): boolean {
-  try {
-    const normalized: Record<string, WidgetPoint> = {};
-    for (const [key, point] of Object.entries(positions)) {
-      if (!point) continue;
-      if (Number.isFinite(point.x) && Number.isFinite(point.y)) {
-        normalized[key] = { x: clampUnit(point.x), y: clampUnit(point.y) };
-      }
-    }
-    storage.setItem(buildWidgetPositionsKey(userId), JSON.stringify(normalized));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** 读取已保存的小组件尺寸记录，按组件最小尺寸校正下限并忽略非法条目。 */
-export function loadWidgetSizes(
-  userId: string | undefined,
-  count: number,
-  storage: WidgetStorageReader,
-): Record<number, WidgetSize> {
-  const result: Record<number, WidgetSize> = {};
-  try {
-    const raw = storage.getItem(buildWidgetSizesKey(userId));
-    if (typeof raw !== "string") return result;
-    const parsed: unknown = JSON.parse(raw);
-    if (!isRecord(parsed)) return result;
-    for (let i = 0; i < count; i += 1) {
-      const entry = parsed[String(i)];
-      if (!isRecord(entry)) continue;
-      const width = entry["width"];
-      const height = entry["height"];
-      if (
-        typeof width === "number" && Number.isFinite(width) && width > 0
-        && typeof height === "number" && Number.isFinite(height) && height > 0
-      ) {
-        const minSize = getWidgetMinSize(i);
-        result[i] = {
-          width: Math.max(minSize.width, Math.round(width)),
-          height: Math.max(minSize.height, Math.round(height)),
-        };
-      }
-    }
-  } catch {
-    return {};
-  }
-  return result;
-}
-
-/** 保存小组件尺寸记录；存储不可用时返回 false。 */
-export function saveWidgetSizes(
-  userId: string | undefined,
-  sizes: Readonly<Record<number, WidgetSize>>,
-  storage: WidgetStorageWriter,
-): boolean {
-  try {
-    const normalized: Record<string, WidgetSize> = {};
-    for (const [key, size] of Object.entries(sizes)) {
-      if (!size) continue;
-      const index = Number(key);
-      if (!Number.isInteger(index) || index < 0) continue;
-      if (Number.isFinite(size.width) && size.width > 0 && Number.isFinite(size.height) && size.height > 0) {
-        const minSize = getWidgetMinSize(index);
-        normalized[key] = {
-          width: Math.max(minSize.width, Math.round(size.width)),
-          height: Math.max(minSize.height, Math.round(size.height)),
-        };
-      }
-    }
-    storage.setItem(buildWidgetSizesKey(userId), JSON.stringify(normalized));
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /** 将工作区内的左上角像素坐标转换为归一化比例坐标。 */
@@ -235,5 +107,69 @@ export function resizeFlowWidget(
   return {
     width: Math.round(clamp(current.width + dx, minW, safeAreaW)),
     height: Math.round(clamp(current.height + dy, minH, maxH)),
+  };
+}
+
+export interface WidgetLayout extends WidgetPoint, WidgetSize {}
+export const calendarDefault: WidgetLayout = { x: 1, y: 0, width: 264, height: 264 };
+export const calendarMin = getWidgetMinSize(0);
+
+export function readLayout(value: unknown, defaults: WidgetLayout, minimum: WidgetSize): WidgetLayout {
+  const data = value && typeof value === "object" ? value as Partial<WidgetLayout> : {};
+  function unit(key: keyof WidgetPoint) {
+    const n = data[key];
+    return typeof n === "number" && Number.isFinite(n) ? clampUnit(n) : defaults[key];
+  }
+  function pixels(key: keyof WidgetSize) {
+    const n = data[key];
+    return typeof n === "number" && n > 0 && n <= 65535 ? Math.max(minimum[key], Math.round(n)) : defaults[key];
+  }
+  return { x: unit("x"), y: unit("y"), width: pixels("width"), height: pixels("height") };
+}
+
+/** 适配小屏时只裁定显示矩形，不回写用户在大屏上选定的尺寸。 */
+export function widgetRect(layout: WidgetLayout, area: WidgetArea): WidgetRect {
+  const width = Math.min(layout.width, area.width);
+  const height = Math.min(layout.height, area.height);
+  return {
+    width, height,
+    left: Math.round(layout.x * (area.width - width)),
+    top: Math.round(layout.y * (area.height - height)),
+  };
+}
+
+export type WidgetHandle = "move" | "sw" | "se";
+
+export function adjustWidget(layout: WidgetLayout, area: WidgetArea, min: WidgetSize,
+  handle: WidgetHandle, dx: number, dy: number): WidgetLayout {
+  const rect = widgetRect(layout, area);
+  dx = Math.round(dx);
+  dy = Math.round(dy);
+  if (handle === "move") {
+    const { x, y } = pointFromRect(rect.left + dx, rect.top + dy, rect.width, rect.height, area);
+    return { ...layout,
+      x: dx && rect.width < area.width ? x : layout.x,
+      y: dy && rect.height < area.height ? y : layout.y,
+    };
+  }
+  // 左侧手柄在镜像坐标中缩放，使右上角固定。靠右摆放时也能向左拉宽。
+  const left = handle === "sw" ? area.width - rect.left - rect.width : rect.left;
+  const { size, point } = resizeAnchoredWidget({ ...rect, left }, handle === "sw" ? -dx : dx, dy, min, area);
+  return {
+    x: size.width === rect.width ? layout.x : handle === "sw" ? 1 - point.x : point.x,
+    y: size.height === rect.height ? layout.y : point.y,
+    width: size.width === rect.width ? layout.width : size.width,
+    height: size.height === rect.height ? layout.height : size.height,
+  };
+}
+
+export function resetWidgetSize(layout: WidgetLayout, defaults: WidgetSize, area: WidgetArea): WidgetLayout {
+  const rect = widgetRect(layout, area);
+  const width = Math.min(defaults.width, area.width);
+  const height = Math.min(defaults.height, area.height);
+  const point = pointFromRect(rect.left, rect.top, width, height, area);
+  return { width: defaults.width, height: defaults.height,
+    x: width === area.width || layout.x === 1 ? layout.x : point.x,
+    y: height === area.height || layout.y === 1 ? layout.y : point.y,
   };
 }

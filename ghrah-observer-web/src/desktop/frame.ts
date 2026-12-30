@@ -1,4 +1,3 @@
-import { edges } from "./snap.ts";
 import { h, type VNode } from "vue";
 import { icon } from "./art.ts";
 import { Display } from "./display.ts";
@@ -8,10 +7,51 @@ import type { DesktopWindow, Operation } from "./topology.ts";
 import { waiting } from "./native.ts";
 import { tabBar } from "./tabs.ts";
 import { t } from "./locale.ts";
+import { edges, type Edge } from "./snap.ts";
 import { geometry, type Frame, type useWindows } from "./windows.ts";
 
 type Send = (operation: Operation) => void;
 type Windows = ReturnType<typeof useWindows>;
+
+/** 松手仅在本次捕获中生效。丢失捕获保留最后的自由位置，不执行贴靠。 */
+function gesture(event: PointerEvent, wm: Windows, id: string, edge?: Edge) {
+  if (!event.isPrimary || event.button !== 0 || (event.target as Element).closest("button")) return;
+  const handle = event.currentTarget as HTMLElement;
+  const listeners = new AbortController();
+  const options = { capture: true, signal: listeners.signal };
+  const pointer = event.pointerId;
+  const drag = wm.begin(id, event.clientX, event.clientY, () => {
+    listeners.abort();
+    if (handle.hasPointerCapture(pointer)) handle.releasePointerCapture(pointer);
+  }, edge);
+  if (!drag) return;
+  try {
+    handle.setPointerCapture(pointer);
+  } catch {
+    drag.cancel();
+    return;
+  }
+  handle.addEventListener("pointermove", e => {
+    if (e.pointerId === pointer) drag.update(e.clientX, e.clientY);
+  }, options);
+  window.addEventListener("pointerup", e => {
+    if (e.pointerId === pointer) drag.finish("release");
+  }, options);
+  window.addEventListener("pointercancel", e => {
+    if (e.pointerId === pointer) drag.cancel();
+  }, options);
+  handle.addEventListener("lostpointercapture", e => {
+    if (e.pointerId === pointer) drag.finish("interrupt");
+  }, options);
+  // 只在桌面失焦时取消。拖动标题栏本身也会令应用内的输入框失焦。
+  window.addEventListener("blur", drag.cancel, { signal: listeners.signal });
+  window.addEventListener("keydown", e => {
+    if (e.key !== "Escape" || e.isComposing) return;
+    e.preventDefault();
+    e.stopPropagation();
+    drag.cancel();
+  }, options);
+}
 
 function titlebar(item: Entry, frame: Frame, wm: Windows, send: Send, writable: boolean) {
   const maximize = () => wm.maximize(frame.id);
@@ -23,7 +63,7 @@ function titlebar(item: Entry, frame: Frame, wm: Windows, send: Send, writable: 
   const label = frame.maximized ? t.restore : t.maximize;
   return h("header", {
     key: frame.id, class: "obs-title",
-    onPointerdown: (event: PointerEvent) => wm.gesture(event, frame.id),
+    onPointerdown: (event: PointerEvent) => gesture(event, wm, frame.id),
     onDblclick: (e: MouseEvent) => { if (!(e.target as Element).closest("button")) maximize(); },
   }, [
     badge(item), h("strong", title),
@@ -40,10 +80,11 @@ function titlebar(item: Entry, frame: Frame, wm: Windows, send: Send, writable: 
 
 /** 外框以窗口为键，内容由桌面保管，关闭或合并外框不会卸载内容。 */
 export function application(item: Entry, win: DesktopWindow, wm: Windows, selected: Map<string, string>,
-  send: Send, writable: boolean, loanControl: VNode | null, labels: ReadonlyMap<string, string>, highlighted = false) {
+  send: Send, writable: boolean, loanControl: VNode | null, labels: ReadonlyMap<string, string>) {
   const frame = wm.lookup(win.id);
   if (!frame) return null;
   const hidden = frame.minimized;
+  const maximized = frame.maximized && !frame.draft;
   const session = item.app?.session;
   const native = session?.windows.get(win.id);
   const request = waiting(session?.exit) ? session?.exit : native?.close ?? session?.exit;
@@ -58,10 +99,10 @@ export function application(item: Entry, win: DesktopWindow, wm: Windows, select
   ]) : null;
   return h("section", {
     key: win.id, class: ["obs-window", {
-      maximized: frame.maximized, front: frame.id === wm.front.value, "has-hostbar": !!hostbar, "is-agent-target": highlighted,
+      maximized, tiled: !!frame.zone && !frame.draft, front: frame.id === wm.front.value, "has-hostbar": !!hostbar,
     }],
     "aria-label": native?.title || item.title, hidden, inert: hidden, tabindex: -1,
-    style: geometry(frame), "data-window": frame.id,
+    style: { ...geometry(wm.rect(frame)), zIndex: frame.z }, "data-window": frame.id,
     onPointerdownCapture: () => wm.raise(frame.id),
     onFocusin: () => { if (!hidden) wm.raise(frame.id); },
   }, [
@@ -76,10 +117,10 @@ export function application(item: Entry, win: DesktopWindow, wm: Windows, select
         win.tabs.length ? [] : [h("p", { class: "obs-empty" }, t.emptyWindow)]),
       win.guest && h("aside", { class: "obs-content", "aria-label": t.guest, id: "obs-guest-" + win.id }),
     ]),
-    !frame.maximized && edges.map(edge => h("div", {
+    !maximized && edges.map(edge => h("div", {
       key: edge, class: ["obs-resize", { "obs-grip": edge === "se" }], "data-edge": edge,
-      style: { cursor: edge + "-resize" }, "aria-hidden": true,
-      onPointerdown: (event: PointerEvent) => wm.gesture(event, frame.id, edge),
+      "aria-hidden": true, style: { cursor: edge + "-resize" },
+      onPointerdown: (event: PointerEvent) => gesture(event, wm, frame.id, edge),
     })),
   ]);
 }

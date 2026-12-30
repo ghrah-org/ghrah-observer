@@ -189,6 +189,7 @@ def encode(
                 **({"titleEn": a.title_en} if a.title_en else {}),
                 "tabs": "tabs" in a.capabilities,
                 "files": "textFiles" in a.capabilities,
+                **({"directoryPicker": True} if "directoryPicker" in a.capabilities else {}),
             }
             for a in snapshot.applications
         ],
