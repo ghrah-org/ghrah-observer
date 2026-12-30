@@ -33,7 +33,7 @@ def _commit() -> str:
 
 def _build(name: str, source: str | None, work: Path, output: Path) -> dict:
     folder = work / name
-    args = ["mei", "recipe", "build", RECIPES[name], "--out", folder]
+    args = ["mei", "recipe", "build", RECIPES[name], "--target", TARGET, "--out", folder]
     if not source:
         args.append("--development")
     subprocess.run(args, cwd=work, check=True)

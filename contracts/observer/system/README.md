@@ -37,7 +37,7 @@
 
 ## 从干净检出离线构建
 
-在 Linux x86_64 使用 CPython 3.15.2、uv、mei 和 Bubblewrap。准备后端的[构建约束](../../../ghrah-observer-backend/uv-build-constraints.txt)对应的 uv 缓存，把 Kernel 修订 5 交付的 wheel 路径赋给 `KERNEL_WHEEL`，把[运行依赖锁](runtime-linux-x86_64.txt)对应的本地 wheel 目录赋给 `WHEELS`。构建 Web 壳时备好 Node 26、pnpm 12 和[独立锁](../../../ghrah-observer-web/pnpm-lock.yaml)对应的离线缓存。以下命令从源码仓根执行，输出目录必须尚未创建。
+在 Linux x86_64 使用 CPython 3.15.2、uv、mei、MXC 1.3.0 的 `lxc-exec` 和 Bubblewrap。准备后端的[构建约束](../../../ghrah-observer-backend/uv-build-constraints.txt)对应的 uv 缓存，把 Kernel 修订 5 交付的 wheel 路径赋给 `KERNEL_WHEEL`，把[运行依赖锁](runtime-linux-x86_64.txt)对应的本地 wheel 目录赋给 `WHEELS`。构建 Web 壳时备好 Node 26、pnpm 12 和[独立锁](../../../ghrah-observer-web/pnpm-lock.yaml)对应的离线缓存。以下命令从源码仓根执行，输出目录必须尚未创建。
 
 ```sh
 python3.15 -I -B contracts/observer/system/deliver.py \
@@ -48,8 +48,8 @@ python3.15 -I -B contracts/observer/system/deliver.py \
 加 `--only backend` 可省去 Node、pnpm 和 Web 源码。使用 `--only web --out dist/shell` 可省去 Kernel wheel、后端、uv 缓存和运行依赖目录。试构建须显式传入 `--development`。也可以只用 mei 执行其中一份配方。
 
 ```sh
-mei recipe build ghrah-observer-backend --out dist/backend-build
-mei recipe build ghrah/observer-web.toml --out dist/web-build
+mei recipe build ghrah-observer-backend --target linux-x86_64 --out dist/backend-build
+mei recipe build ghrah/observer-web.toml --target linux-x86_64 --out dist/web-build
 ```
 
 后端的输入都在自身目录。Web 配方位于壳与主题的共同上级，仅读取配方所列的两个子目录文件和 `tsconfig.web.json`。主题生成器只用 Node 内置模块。两者均无需根级依赖锁、共享 node_modules、应用源码或示例服务定义。独立构建只接受后端自己的服务声明。
