@@ -1032,9 +1032,10 @@ dependencies = [
 
 [[package]]
 name = "ghrah-observer-tauri"
-version = "0.3.0-alpha.8"
+version = "0.3.0-alpha.10"
 dependencies = [
  "base64 0.23.1",
+ "gtk",
  "rfd",
  "serde",
  "serde_json",

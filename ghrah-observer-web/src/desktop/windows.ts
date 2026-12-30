@@ -149,6 +149,10 @@ export function useWindows(windows: Readonly<Ref<readonly WindowRef[]>>) {
 
   const visible = readonly(frames);
   return { lookup: (id: string) => visible.get(id), stage, front: computed(() => front.value?.id),
+    restore(id: string, frame: Frame) {
+      frames.set(id, { id, free: { ...frame.free }, zone: frame.zone, minimized: frame.minimized,
+        maximized: frame.maximized, z: frame.z });
+    },
     raise, focus, minimize, maximize, begin, rect, preview };
 }
 
