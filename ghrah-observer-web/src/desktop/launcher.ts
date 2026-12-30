@@ -1,4 +1,4 @@
-import { h, nextTick, ref, type Ref } from "vue";
+import { h, nextTick, ref, type Ref, type VNode } from "vue";
 import { icon } from "./art.ts";
 import { t } from "./locale.ts";
 import type { Entry, Actions } from "./entries.ts";
@@ -43,20 +43,22 @@ export function useLauncher(actions: Actions, dismiss: () => void, unpinned: Set
     ]);
   }
 
-  function launcher(entries: Entry[]) {
+  function launcher(entries: Entry[], top: boolean, footer: VNode | null) {
     const matched = entries.filter(item => (item.title + " " + (item.node?.id ?? ""))
       .toLowerCase().includes(query.value.trim().toLowerCase()));
-    return h("section", { class: "obs-popup obs-launcher", id: "obs-launcher", "aria-label": t.launcher }, [
+    return h("section", { class: ["obs-popup", "obs-launcher", { "from-top": top }], id: "obs-launcher", "aria-label": t.launcher }, [
       h("label", [icon("search"), h("input", {
         ref: search, placeholder: t.search, "aria-label": t.search, value: query.value,
         onInput: (e: Event) => { query.value = (e.target as HTMLInputElement).value; },
         onKeydown(e: KeyboardEvent) {
+          if (e.repeat) { if (e.key === "Enter") e.preventDefault(); return; }
           const first = matched[0];
           if (e.key === "Enter" && !e.isComposing && first && !actions.disabled(first)) open(first);
         },
       })]),
       failed.value && h("small", { role: "status" }, t.notSaved),
       matched.length ? h("div", matched.map(launcherItem)) : h("p", t.noMatch),
+      footer,
     ]);
   }
 

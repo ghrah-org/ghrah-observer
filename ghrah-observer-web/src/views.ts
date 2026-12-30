@@ -101,7 +101,7 @@ export function useViews(defaultHost: ObserverHost, labels: ViewLabels, load?: P
   }
   onBeforeUnmount(() => update([]));
 
-  function render(node: PublishedNode, scope?: unknown, host = defaultHost): VNode | null {
+  function render(node: PublishedNode, scope?: unknown, host = defaultHost, rootProps?: (entries: PublishedNode[]) => object): VNode | null {
     const state = modules.get(node.module);
     const key = keys.get(node);
     if (!state || !key) return null;
@@ -118,7 +118,7 @@ export function useViews(defaultHost: ObserverHost, labels: ViewLabels, load?: P
     return h(ViewBoundary, { key, message: labels.viewFailed(node.id), retry: labels.retry }, {
       default: () => h(Instance, { base: host, root: !node.parent, mount: key }, {
         default: (scoped: ObserverHost) =>
-          h(state.component, { host: scoped, ...(scope === undefined ? {} : { scope }) }, slots),
+          h(state.component, { host: scoped, ...rootProps?.(entries), ...(scope === undefined ? {} : { scope }) }, slots),
       }),
     });
   }

@@ -15,7 +15,7 @@
 }
 #app > .obs-desktop.compact { --tile: 34px; --dock-gap: 6px; }
 #app > .obs-desktop.auto-hide { grid-template-rows: 36px minmax(0, 1fr); }
-:is(.obs-bar, .obs-title, .obs-tabs, .obs-hostbar, .obs-launcher, .obs-dock, .obs-settings, .obs-shortcuts) button {
+:is(.obs-bar, .obs-title, .obs-tabs, .obs-hostbar, .obs-context, .obs-launcher, .obs-dock, .obs-settings, .obs-shortcuts) button {
   font: inherit;
   color: inherit;
   background: transparent;
@@ -28,10 +28,10 @@
   justify-content: center;
   gap: 7px;
 }
-:is(.obs-bar, .obs-launcher, .obs-dock, .obs-shortcuts) button:is(:hover, [aria-expanded="true"]) {
+:is(.obs-bar, .obs-context, .obs-launcher, .obs-dock, .obs-shortcuts) button:is(:hover, [aria-expanded="true"]) {
   background: #ffffff21;
 }
-:is(.obs-bar, .obs-title, .obs-tabs, .obs-hostbar, .obs-launcher, .obs-dock, .obs-settings, .obs-shortcuts) button:disabled {
+:is(.obs-bar, .obs-title, .obs-tabs, .obs-hostbar, .obs-context, .obs-launcher, .obs-dock, .obs-settings, .obs-shortcuts) button:disabled {
   opacity: .5;
   cursor: default;
 }
@@ -52,7 +52,9 @@
   border-width: 0 0 1px;
   box-shadow: none;
 }
-.obs-bar > svg { width: 23px; height: 23px; }
+.obs-bar .obs-start { padding: 2px 9px; height: 29px; flex: none; }
+.obs-start > svg { width: 23px; height: 23px; color: #91eedb; }
+.obs-start strong { letter-spacing: .05em; }
 .obs-bar > .obs-current {
   display: flex;
   align-items: center;
@@ -87,7 +89,7 @@
   width: 94px;
   overflow: auto;
 }
-.obs-shortcuts button, .obs-launcher button { flex-direction: column; width: 100%; min-width: 0; }
+.obs-shortcuts button, .obs-launcher > div button { flex-direction: column; width: 100%; min-width: 0; }
 .obs-shortcuts button { text-shadow: 0 1px 3px #000, 0 0 6px #102333, 0 1px 10px #102333; font-size: 13px; padding: 10px 4px; }
 .obs-badge {
   display: grid;
@@ -305,11 +307,39 @@
 .obs-display footer { padding: 5px 12px; font-size: 12px; text-align: center; }
 
 .obs-bar[data-chrome] { user-select: none; }
-.obs-bar[data-chrome="mac"] { padding-left: 86px; }
-.obs-bar[data-chrome="custom"] { padding-right: 0; }
-.obs-bar .obs-window-controls { height: 100%; display: flex; flex: none; }
-.obs-bar .obs-window-controls button { width: 42px; border-radius: 0; }
-.obs-bar .obs-window-controls button:last-child:hover { background: #c42b1c; color: white; }
-@media (max-width: 940px) {
-  .obs-bar[data-chrome] > span, .obs-bar[data-chrome] > time { display: none; }
+.obs-launcher { display: flex; flex-direction: column; }
+.obs-launcher > div { overflow-y: auto; min-height: 0; }
+.obs-launcher > label, .obs-system { flex: none; }
+.obs-launcher.from-top, .obs-context {
+  top: 42px;
+  bottom: auto;
+  left: min(12px, 3vw);
+  transform: none;
+  z-index: 4;
+  max-height: calc(100dvh - 52px);
 }
+.obs-system, .obs-more { display: flex; flex-wrap: wrap; gap: 3px; }
+.obs-launcher .obs-system { margin: 14px -4px -5px; border-top: var(--edge); padding-top: 9px; }
+:is(.obs-launcher, .obs-context) .obs-system button {
+  font-size: 13px;
+  gap: 5px;
+  padding: 8px;
+  white-space: nowrap;
+}
+.obs-system > button:last-child { margin-left: auto; color: #ffd1cb; }
+.obs-more { width: 100%; }
+.obs-context { width: min(204px, 94vw); padding: 7px; left: clamp(3vw, var(--context-x), 97vw - 204px); }
+.obs-context .obs-system, .obs-context .obs-more { flex-direction: column; }
+.obs-context .obs-system button { width: 100%; justify-content: start; }
+.obs-context .obs-more { order: 1; }
+.obs-context .obs-system > button:last-child { order: 2; border-top: var(--edge); }
+.obs-popup button:focus-visible, .obs-bar button:focus-visible { outline: 2px solid #a3fff0; outline-offset: -2px; }
+.obs-edge { position: absolute; z-index: 5; touch-action: none; }
+.obs-edge[data-edge=n], .obs-edge[data-edge=s] { inset-inline: 7px; height: 4px; cursor: ns-resize; }
+.obs-edge[data-edge=e], .obs-edge[data-edge=w] { inset-block: 7px; width: 4px; cursor: ew-resize; }
+.obs-edge[data-edge^=n] { top: 0; }
+.obs-edge[data-edge^=s] { bottom: 0; }
+.obs-edge[data-edge$=w] { left: 0; }
+.obs-edge[data-edge$=e] { right: 0; }
+.obs-edge:is([data-edge=nw], [data-edge=se]) { width: 7px; height: 7px; cursor: nwse-resize; }
+.obs-edge:is([data-edge=ne], [data-edge=sw]) { width: 7px; height: 7px; cursor: nesw-resize; }

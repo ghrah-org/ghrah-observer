@@ -1,44 +1,60 @@
 // SPDX-License-Identifier: Apache-2.0
-import { h, onMounted, onUnmounted, ref } from "vue";
+import { h, nextTick, onMounted, onUnmounted, ref } from "vue";
 import { icon } from "./art.ts";
-import { language, t } from "./locale.ts";
+import { language } from "./locale.ts";
 
-type Action = "attach" | "detach" | "drag" | "menu" | "state" | "toggle" | "minimize" | "close";
+const edges = ["n", "ne", "e", "se", "s", "sw", "w", "nw"] as const;
+type Action = "attach" | "integrate" | "detach" | "drag" | "state" | "toggle" | "minimize"
+  | "close" | "retry" | "browser" | `resize-${typeof edges[number]}`;
 interface NativeWindow extends Window {
-  __GHRAH_CHROME__?: "mac" | "custom";
-  __TAURI_INTERNALS__?: { invoke(command: string, args: { action: Action }): Promise<boolean> };
+  __GHRAH_CHROME__?: number;
+  __TAURI_INTERNALS__?: {
+    invoke(command: string, args: { action: Action; token?: string }): Promise<{
+      token: string; maximized: boolean; integrated: boolean;
+    }>;
+  };
 }
 
+const en = language === "en";
 // 新旧桌面可能同一轮卸载和挂载，装饰切换必须保持先后顺序。
 let transition = Promise.resolve();
 
 export function useWindowChrome() {
   const host = window as NativeWindow;
-  const platform = host.__GHRAH_CHROME__, bridge = host.__TAURI_INTERNALS__;
-  const supported = (platform === "mac" || platform === "custom")
-    && typeof bridge?.invoke === "function" && window.top === window && location.pathname === "/desktop";
-  const ready = ref(false), maximized = ref(false);
+  const bridge = host.__TAURI_INTERNALS__;
+  // 旧宿主的 attach 会立即隐藏系统栏，不能用来探测新版命令。
+  const supported = host.__GHRAH_CHROME__ === 2 && typeof bridge?.invoke === "function"
+    && window.top === window && location.pathname === "/desktop";
+  const ready = ref(false), maximized = ref(false), integrated = ref(false);
   let press: PointerEvent | undefined;
-  let timer = 0, mounted = false, attached = false;
+  let timer = 0, mounted = false, token: string | undefined;
   async function send(action: Action) {
-    if (!supported || !bridge) return;
-    if (action === "attach" ? !mounted : !attached) return;
+    if (!supported || !bridge || (action === "attach" ? !mounted : !token)) return;
+    const current = token;
     try {
-      const state = await bridge.invoke("desktop_window", { action });
-      if (typeof state !== "boolean") throw new Error("宿主返回了未知的窗口状态");
-      if (action === "attach") {
-        attached = true;
-        ready.value = mounted;
+      const state = await bridge.invoke("desktop_window", { action, token });
+      if (!state || typeof state.token !== "string" || !state.token ||
+          typeof state.maximized !== "boolean" || typeof state.integrated !== "boolean") {
+        throw new Error("宿主返回了未知的窗口状态");
       }
-      if (["state", "toggle", "attach"].includes(action)) maximized.value = state;
+      if (action === "attach") {
+        token = state.token;
+        ready.value = mounted;
+      } else if (token !== current || state.token !== current || action === "detach") return;
+      maximized.value = state.maximized;
+      integrated.value = state.integrated;
+      if (action === "attach") {
+        await nextTick();
+        if (mounted) await send("integrate");
+      }
     } catch (error) {
       console.warn("桌面窗口操作失败", action, error);
     } finally {
-      if (action === "detach") attached = false;
+      if (action === "detach") token = undefined;
     }
   }
   function refresh() {
-    if (!ready.value || platform !== "custom") return;
+    if (!ready.value) return;
     clearTimeout(timer);
     timer = window.setTimeout(() => void send("state"), 100);
   }
@@ -51,7 +67,7 @@ export function useWindowChrome() {
   function detach() {
     if (!mounted) return;
     press = undefined;
-    mounted = ready.value = false;
+    mounted = ready.value = integrated.value = false;
     clearTimeout(timer);
     window.removeEventListener("resize", refresh);
     transition = transition.then(() => send("detach"));
@@ -68,21 +84,44 @@ export function useWindowChrome() {
     window.removeEventListener("pageshow", attach);
   });
 
-  function draggable(e: MouseEvent) {
-    return ready.value && e.button === 0 &&
-      !(e.target as Element).closest("button, input, select, a, .obs-popup, [contenteditable]");
+  function blank(e: MouseEvent) {
+    return ready.value && e.target === e.currentTarget;
   }
-  function button(action: Action, name: Parameters<typeof icon>[0], label: string) {
-    return h("button", {
-      type: "button", "aria-label": label, title: label, onClick: () => void send(action),
-    }, [icon(name)]);
+  function commands(dismiss: () => void, more: boolean, expand: () => void) {
+    if (!ready.value) return null;
+    const button = (action: Action, label: string, glyph?: Parameters<typeof icon>[0]) =>
+      h("button", { type: "button", onClick() { dismiss(); void send(action); } },
+        [glyph && icon(glyph), label]);
+    return h("footer", { class: "obs-system" }, [
+      more && h("div", { class: "obs-more" }, [
+        button("retry", en ? "Connect to local instance" : "连接本机实例"),
+        button("browser", en ? "Open in browser" : "在浏览器打开"),
+      ]),
+      button("minimize", en ? "Minimize Jiuxia" : "最小化九夏", "minimize"),
+      maximized.value
+        ? button("toggle", en ? "Restore Jiuxia" : "还原九夏", "restore")
+        : button("toggle", en ? "Maximize Jiuxia" : "最大化九夏", "maximize"),
+      h("button", { type: "button", "aria-expanded": more, onClick: expand }, en ? "More" : "更多操作"),
+      button("close", en ? "Exit desktop…" : "退出桌面…", "exit"),
+    ]);
   }
   return {
-    attrs: () => ({
-      "data-chrome": ready.value ? platform : undefined,
-      // GTK 开始移动窗口后会接管鼠标，等到指针确实移动再交给宿主，保留双击。
+    commands,
+    borders: () => integrated.value && ready.value && !maximized.value && edges.map(edge =>
+      h("div", { class: "obs-edge", "data-edge": edge, "aria-hidden": true,
+        onPointerdown(e: PointerEvent) {
+          if (!e.isPrimary || e.button !== 0) return;
+          e.preventDefault();
+          void send(`resize-${edge}`);
+        },
+      })),
+    attrs: (context: (e: MouseEvent) => void) => ({
+      "data-chrome": ready.value ? "desktop" : undefined,
+      onContextmenu(e: MouseEvent) {
+        if (blank(e)) { e.preventDefault(); context(e); }
+      },
       onPointerdown(e: PointerEvent) {
-        if (!e.isPrimary || !draggable(e)) return;
+        if (!e.isPrimary || e.button !== 0 || !blank(e)) return;
         press = e;
         (e.currentTarget as Element).setPointerCapture(e.pointerId);
       },
@@ -97,18 +136,8 @@ export function useWindowChrome() {
         if (press?.pointerId === e.pointerId) press = undefined;
       },
       onDblclick(e: MouseEvent) {
-        if (draggable(e)) void send("toggle");
+        if (e.button === 0 && blank(e)) void send("toggle");
       },
     }),
-    buttons() {
-      if (!ready.value || platform !== "custom") return null;
-      const prefix = language === "en" ? "Desktop: " : "桌面主窗口 · ";
-      return h("div", { class: "obs-window-controls" }, [
-        button("menu", "menu", language === "en" ? "Desktop menu" : "桌面菜单"),
-        button("minimize", "minimize", prefix + t.minimize),
-        button("toggle", maximized.value ? "restore" : "maximize", prefix + (maximized.value ? t.restore : t.maximize)),
-        button("close", "close", prefix + t.closeWindow),
-      ]);
-    },
   };
 }

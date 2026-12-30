@@ -2,4 +2,4 @@
 [[permission]]
 identifier = "desktop-window"
 description = "允许当前本机桌面通过融合顶栏操作所属主窗口。"
-commands.allow = ["desktop_window"]
+commands.allow = ["desktop_window", "desktop_exit_vote"]

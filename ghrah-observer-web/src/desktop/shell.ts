@@ -1,3 +1,4 @@
+import { useExitCheck } from "./exit.ts";
 import { computed, defineComponent, Fragment, h, reactive, Teleport, watch, type PropType } from "vue";
 import { createHost } from "../host.ts";
 import { useViews } from "../views.ts";
@@ -36,6 +37,7 @@ function useContent(session: Session, loans: ReturnType<typeof useLoans>, select
   labels: Map<string, string>) {
   const base = createHost(session.api);
   const views = useViews(base, t);
+  const participant = useExitCheck(() => session.status.value === "connected" && !session.writable.value);
   watch(session.snapshot, snapshot => views.update(snapshot ? activeNodes(snapshot) : [], snapshot?.desktop,
     new Set(snapshot?.apps.flatMap(app => app.contents.map(content => content.id)))),
     { immediate: true, flush: "sync" });
@@ -78,7 +80,7 @@ function useContent(session: Session, loans: ReturnType<typeof useLoans>, select
       });
       return () => {
         const node = session.snapshot.value?.nodes.find(n => n.publication === props.entry);
-        return node ? views.render(node, undefined, host) : null;
+        return node ? views.render(node, undefined, host, () => participant(props.contentId)) : null;
       };
     },
   });
@@ -172,6 +174,7 @@ export const Desktop = defineComponent({
           controls.dock(list, wm.front.value), controls.launcher(list),
         ]),
         statusMessage(session),
+        controls.topMenu(list), controls.borders(),
       ]);
     };
   },
