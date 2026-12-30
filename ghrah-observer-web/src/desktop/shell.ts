@@ -15,6 +15,7 @@ import { activeNodes } from "./protocol.ts";
 import { waiting } from "./native.ts";
 import { useSession } from "./session.ts";
 import { geometry, useWindows } from "./windows.ts";
+import { useRecovery } from "./recovery.ts";
 import { useTabs } from "./tabs.ts";
 
 type Session = ReturnType<typeof useSession>;
@@ -33,7 +34,7 @@ function statusMessage(session: Session) {
 }
 
 function useContent(session: Session, loans: ReturnType<typeof useLoans>, selected: Map<string, string>,
-  labels: Map<string, string>) {
+  labels: Map<string, string>, recovery: ReturnType<typeof useRecovery>) {
   const base = createHost(session.api);
   const views = useViews(base, t);
   watch(session.snapshot, snapshot => views.update(snapshot ? activeNodes(snapshot) : [], snapshot?.desktop,
@@ -48,6 +49,7 @@ function useContent(session: Session, loans: ReturnType<typeof useLoans>, select
     setup(props) {
       const containingWindow = () => session.snapshot.value?.windows.find(win =>
         win.tabs.some(tab => tab.id === props.contentId));
+      const rootProps = recovery.props(props.contentId);
       const grant = session.snapshot.value!.applications.get(props.entry)!;
       const pick = grant.directoryPicker && directoryPicker(window);
       const mayPick = () => session.writable.value &&
@@ -78,17 +80,18 @@ function useContent(session: Session, loans: ReturnType<typeof useLoans>, select
       });
       return () => {
         const node = session.snapshot.value?.nodes.find(n => n.publication === props.entry);
-        return node ? views.render(node, undefined, host) : null;
+        return node ? views.render(node, undefined, host, rootProps) : null;
       };
     },
   });
 }
 
 function useDesktop(store: PreferenceStore) {
-  const session = useSession(() => window.confirm(t.restart));
+  const session: Session = useSession(() => recovery.allow() && window.confirm(t.restart));
   const apps = computed(() => session.snapshot.value?.apps ?? []);
   const windows = computed(() => session.snapshot.value?.windows ?? []);
   const wm = useWindows(windows);
+  const recovery = useRecovery(session, wm);
   const selected = useTabs(apps);
   const entries = useEntries(() => session.snapshot.value, wm.lookup);
   function open(item: Entry) {
@@ -110,6 +113,7 @@ function useDesktop(store: PreferenceStore) {
     },
     exit(item) {
       if (!item.app || !session.writable.value) return;
+      if (!recovery.allow(item.app.contents.map(tab => tab.id))) return;
       const confirmation = !item.app.native ? t.confirmExit : item.node ? t.requestExit : t.discard;
       if (window.confirm(confirmation(item.title))) {
         session.send({ action: "exit", target: item.app.id });
@@ -119,16 +123,16 @@ function useDesktop(store: PreferenceStore) {
     const front = wm.front.value && wm.lookup(wm.front.value);
     if (front) wm.focus(front);
   }, settings);
-  return { session, wm, entries, controls, selected, windows, settings };
+  return { session, wm, entries, controls, selected, windows, settings, recovery };
 }
 
 export const Desktop = defineComponent({
   props: { preferences: { type: Object as PropType<PreferenceStore>, required: true } },
   setup(props) {
-    const { session, wm, entries, controls, selected, windows, settings } = useDesktop(props.preferences);
+    const { session, wm, entries, controls, selected, windows, settings, recovery } = useDesktop(props.preferences);
     const loans = useLoans(session);
     const labels = reactive(new Map<string, string>());
-    const Content = useContent(session, loans, selected, labels);
+    const Content = useContent(session, loans, selected, labels, recovery);
     return () => {
       const list = entries.value;
       const byEntry = new Map(list.map(item => [item.key, item]));
@@ -136,6 +140,7 @@ export const Desktop = defineComponent({
       const connected = session.status.value === "connected";
       return h("main", {
         lang: language, class: ["obs-desktop", { compact: settings.compact.value, "auto-hide": settings.autoHide.value }],
+        onContextmenu: controls.contextMenu,
         onPointermoveCapture: controls.move, onPointerleave: controls.leave, onPointercancel: controls.leave,
       }, [
         settings.background.value,
@@ -171,7 +176,9 @@ export const Desktop = defineComponent({
         h("div", { class: "obs-shelf", ref: settings.widgetArea.shelf }, [
           controls.dock(list, wm.front.value), controls.launcher(list),
         ]),
-        statusMessage(session),
+        controls.menu(list, wm.front.value),
+        statusMessage(session) ?? recovery.notice(),
+        controls.topMenu(list), controls.borders(),
       ]);
     };
   },

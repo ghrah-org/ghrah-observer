@@ -1,6 +1,7 @@
 import { h } from "vue";
 
 const glyphs = {
+  open: "M5 6v13h13M10 14 20 4M12 4h8v8",
   menu: "M4 6h16M4 12h16M4 18h16",
   dock: "M4 3h16a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM7 16h10",
   tray: "M3 14l3-9h12l3 9v5H3z M3 14h5l2 2h4l2-2h5",
