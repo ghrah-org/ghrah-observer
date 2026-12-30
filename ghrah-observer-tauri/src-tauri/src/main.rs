@@ -317,6 +317,11 @@ fn main() -> tauri::Result<()> {
             std::process::exit(2)
         })
     });
+    let context = tauri::generate_context!();
+    // GTK 在未注册 GApplication ID 时用程序名设置 Wayland app_id。
+    // 与安装包的桌面入口保持一致，同时允许多个宿主窗口独立启动。
+    #[cfg(target_os = "linux")]
+    glib::set_prgname(Some(context.config().identifier.as_str()));
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             editor::pick_directory,
@@ -423,7 +428,7 @@ fn main() -> tauri::Result<()> {
             }
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .run(context)
 }
 
 #[cfg(test)]

@@ -2,6 +2,17 @@
 
 新 Linux 桌面由系统包管理器安装、升级和卸载。外部启动器仅用于尚未迁移的旧实例和 Windows。接管、预览和出错后的命令见[使用说明](../README.md#已安装桌面的独立更新预览版)。
 
+## Linux 任务栏图标
+
+宿主 0.3.0-alpha.10 在 GTK 初始化前使用 Tauri 的 `identifier` 设置程序名。Wayland 窗口上报 `org.ghrah.observer.desktop`，对应系统包中的 `org.ghrah.observer.desktop.desktop`。KDE 从该入口的 `Icon=ghrah-desktop` 查找图标。修改标识时需同步核对发行仓的入口文件名。
+
+在本目录编译后，可于 Wayland 会话中执行以下检查。测试会短暂显示一个指向空目录的窗口。隐藏验收窗口无法覆盖此路径。
+
+```sh
+GHRAH_WAYLAND_HOST="$PWD/target/release/ghrah-observer-tauri" \
+  python -m pytest -q tests/test_clients.py::test_wayland_app_id
+```
+
 ## 桌面顶栏
 
 Linux 宿主 0.3.0-alpha.4 配合壳修订 11，可在已授权的主窗口 `/desktop` 中拖动顶栏、双击切换最大化，或从右侧打开原生菜单、最小化、还原和关闭窗口。切换页面或实例失联会恢复系统装饰。目录选择仍由应用单独申请，选中目录后还需确认访问权限。
