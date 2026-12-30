@@ -24,21 +24,26 @@ export function useLauncher(actions: Actions, dismiss: () => void, unpinned: Set
   }
   function shortcut(item: Entry) {
     return h("button", {
-      key: item.key, title: item.title, disabled: actions.disabled(item), onClick: () => open(item),
+      key: item.key, "data-obs-entry": item.key, title: item.title, disabled: actions.disabled(item), onClick: () => open(item),
     }, [badge(item), h("span", item.title)]);
   }
 
-  function launcherItem(item: Entry) {
+  function pinAction(item: Entry) {
     const name = pinKey(item);
     const pinned = !unpinned.has(name);
     const label = (pinned ? t.unpin : t.pin) + item.title;
+    return { label, pinned, toggle() {
+      if (pinned) unpinned.add(name);
+      else unpinned.delete(name);
+    } };
+  }
+
+  function launcherItem(item: Entry) {
+    const { label, pinned, toggle } = pinAction(item);
     return h("div", { key: item.key }, [
       shortcut(item),
       h("button", { class: "obs-pin", title: label, "aria-label": label, "aria-pressed": pinned,
-        onClick() {
-          if (pinned) unpinned.add(name);
-          else unpinned.delete(name);
-        },
+        onClick: toggle,
       }, [icon("pin")]),
     ]);
   }
@@ -60,7 +65,7 @@ export function useLauncher(actions: Actions, dismiss: () => void, unpinned: Set
     ]);
   }
 
-  return { render: launcher, shortcut, focus,
+  return { render: launcher, shortcut, focus, pinAction,
     pinned: (item: Entry) => !!item.app || !unpinned.has(pinKey(item)),
   };
 }
