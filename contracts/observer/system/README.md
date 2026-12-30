@@ -78,3 +78,7 @@ node ghrah-observer-web/check-installed.mts "$GENERATION" dist/observer/receipt.
 | 旧 Web 壳修订 4 与新后端 | 旧壳无法识别新应用清单。旧包只声明最低修订，发行锁需阻止这种混装 |
 
 升级时配套选择两包。需要退回时同时恢复旧 Web 壳修订 5 与后端修订 7，同时移除独立应用投影，沿用实例数据和应用配置。系统包不包含实例数据、原生宿主或独立的编辑器包。
+
+## 设置目录
+
+Web 壳 r31 仅向受管的单窗口 `system.settings` 根视图传入 `settingsModules`。每项只含当前直接子发布的 `component`、`id`、`slot`、`module` 和 `publication`。目录更新时以新数组整体替换。宿主按父链提供插槽，选中后才加载对应脚本。设置应用还需核对自己的模块描述和制品路径。原有 `connections` 属性保留给旧设置包，受限查询与写入仍由提供者核权。

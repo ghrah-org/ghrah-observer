@@ -91,7 +91,9 @@ export function useViews(defaultHost: ObserverHost, labels: ViewLabels, load?: P
     for (const [node, key] of keys) if (live.has(key)) renewed.delete(node.module);
     keys = next;
     children.value = childrenByParent(nodes);
-    modules.retain(nodes.map(node => node.module), renewed);
+    // 搜索设置目录时只读取发布信息，用户打开对应插槽才加载模块代码。
+    const deferred = new Set(nodes.filter(n => n.parent?.id === "system.settings").map(n => n.module));
+    modules.retain(nodes.map(node => node.module), renewed, deferred);
     for (const entry of mounted) {
       if (!live.has(entry.key) || (entry.content && !contents?.has(entry.content))) {
         mounted.delete(entry);
@@ -102,9 +104,10 @@ export function useViews(defaultHost: ObserverHost, labels: ViewLabels, load?: P
   onBeforeUnmount(() => update([]));
 
   function render(node: PublishedNode, scope?: unknown, host = defaultHost, rootProps?: (entries: PublishedNode[]) => object): VNode | null {
-    const state = modules.get(node.module);
     const key = keys.get(node);
-    if (!state || !key) return null;
+    if (!key) return null;
+    const state = modules.get(node.module);
+    if (!state) return null;
     if (state.status !== "loaded") {
       if (state.status === "loading") return h("div", { key, class: "obs-loading", role: "status" }, labels.loading);
       return failure(labels.loadFailed(node.id), labels.retry, () => {

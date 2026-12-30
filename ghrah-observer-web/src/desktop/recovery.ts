@@ -202,9 +202,14 @@ export function useRecovery(session: ReturnType<typeof useSession>, wm: ReturnTy
         }
         else participants.delete(id);
       };
-      return (entries: PublishedNode[]) => recovery
-        ? { ref, recovery, connections: cache.connections(entries) }
-        : { ref };
+      return (entries: PublishedNode[]) => {
+        if (!recovery) return { ref };
+        const connections = cache.connections(entries);
+        // 只交给核定过的设置根。子视图仍由 views 根据父链挂载，不透传业务授权。
+        const settingsModules = entries.filter(n => n.slot !== "connections" || n === connections)
+          .map(({ component, id, module, publication, slot }) => ({ component, id, module, publication, slot }));
+        return { ref, recovery, connections, settingsModules };
+      };
     },
   };
 }
