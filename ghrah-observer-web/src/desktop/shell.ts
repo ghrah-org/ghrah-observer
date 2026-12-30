@@ -1,5 +1,5 @@
 import type { PropType } from "vue";
-import { computed, defineComponent, Fragment, h, reactive, Teleport, watch } from "vue";
+import { computed, defineComponent, Fragment, h, onUnmounted, reactive, Teleport, watch } from "vue";
 import type { DesktopAuthController } from "../desktop-auth.ts";
 import { DesktopUserMenu } from "../desktop-bar.ts";
 import { createHost } from "../host.ts";
@@ -14,9 +14,10 @@ import { directoryPicker, textFiles } from "./files.ts";
 import type { MountHost } from "../view-host.ts";
 import { useLoans } from "./loans.ts";
 import type { ObserverOffer } from "../host-contract.ts";
-import { activeNodes } from "./protocol.ts";
+import { activeNodes, preferences } from "./protocol.ts";
 import { waiting } from "./native.ts";
 import { useSession } from "./session.ts";
+import { useDesktopTakeover } from "./takeover.ts";
 import { geometry, useWindows } from "./windows.ts";
 import { useTabs } from "./tabs.ts";
 
@@ -38,6 +39,7 @@ function statusMessage(session: Session) {
 function useContent(
   session: Session,
   loans: ReturnType<typeof useLoans>,
+  takeover: ReturnType<typeof useDesktopTakeover>,
   selected: Map<string, string>,
   labels: Map<string, string>,
   auth?: DesktopAuthController,
@@ -61,11 +63,14 @@ function useContent(
       const containingWindow = () => session.snapshot.value?.windows.find(win =>
         win.tabs.some(tab => tab.id === props.contentId));
       const grant = session.snapshot.value!.applications.get(props.entry)!;
+      const initialNode = session.snapshot.value?.nodes.find(n => n.publication === props.entry);
+      const desktop = takeover.createBridge(props.entry, props.contentId, initialNode?.component === "subject");
       const pick = grant.directoryPicker && directoryPicker(window);
       const mayPick = () => session.writable.value &&
         session.snapshot.value?.applications.get(props.entry)?.directoryPicker;
       const host = Object.freeze<MountHost>({
         ...base,
+        desktop,
         contentId: props.contentId,
         get borrowed() {
           return session.snapshot.value?.windows.some(win => win.guest?.surface === props.contentId);
@@ -138,17 +143,32 @@ function useDesktop(store: PreferenceStore, auth?: DesktopAuthController) {
     const front = wm.front.value && wm.lookup(wm.front.value);
     if (front) wm.focus(front);
   }, settings);
-  return { session, wm, entries, controls, selected, windows, settings };
+  return { session, wm, entries, controls, selected, windows, settings, open };
 }
 
 export const Desktop = defineComponent({
   props: { auth: Object as PropType<DesktopAuthController>, preferences: { type: Object as PropType<PreferenceStore>, required: true } },
   setup(props) {
     const auth = props.auth;
-    const { session, wm, entries, controls, selected, windows, settings } = useDesktop(props.preferences, auth);
+    const { session, wm, entries, controls, selected, windows, settings, open } = useDesktop(props.preferences, auth);
     const loans = useLoans(session);
+    const takeover = useDesktopTakeover({
+      session, wm, entries, loans, selected,
+      openAssistant: () => {
+        const subject = entries.value.find(item => item.node?.component === "subject");
+        if (subject) open(subject);
+      },
+    });
+    const releases = settings.createControls().map(ctrl => takeover.registerControl(preferences, ctrl));
+    onUnmounted(() => {
+      takeover.stopTakeover();
+      for (const release of releases) release();
+    });
+    watch(() => session.status.value, status => {
+      if (status === "connected") void takeover.loadAudit();
+    }, { immediate: true });
     const labels = reactive(new Map<string, string>());
-    const Content = useContent(session, loans, selected, labels, auth);
+    const Content = useContent(session, loans, takeover, selected, labels, auth);
     return () => {
       const list = entries.value;
       const byEntry = new Map(list.map(item => [item.key, item]));

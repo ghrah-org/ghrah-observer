@@ -254,5 +254,9 @@ export function useWallpaper(prefs: PreferenceStore, connected: () => boolean) {
       upload.value && dialog(upload.value),
     ]);
   }
-  return { background, render };
+  const catalog = [
+    ...works.map(work => ({ id: work.id, title: work.title, zh: work.zh })),
+    ...scenes.map(id => ({ id, title: id, zh: t[id] })),
+  ];
+  return { background, render, active, fit, select, catalog };
 }

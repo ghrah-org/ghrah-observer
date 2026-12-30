@@ -91,11 +91,106 @@ export interface ObserverDesktopContextItem {
   readonly data?: ObserverJson;
 }
 
+/** 桌面实时巡检摘要，仅供宿主授权的助手构建按需上下文。 */
+export interface ObserverDesktopWindowOverview {
+  readonly windowId: string;
+  readonly appId: string;
+  readonly entry: string;
+  readonly title: string;
+  readonly minimized: boolean;
+  readonly maximized: boolean;
+  readonly front: boolean;
+  readonly tabCount: number;
+  readonly hasGuestLoan: boolean;
+}
+
+export interface ObserverDesktopAvailableApp {
+  readonly appId: string;
+  readonly entry: string;
+  readonly title: string;
+  readonly running: boolean;
+  readonly windowCount: number;
+  readonly native: boolean;
+}
+
+export interface ObserverDesktopInspection {
+  readonly desktopId: string;
+  readonly frontWindow: { readonly windowId: string; readonly appId: string; readonly title: string } | null;
+  readonly availableApps: readonly ObserverDesktopAvailableApp[];
+  readonly windows: readonly ObserverDesktopWindowOverview[];
+  readonly appStates: Readonly<Record<string, Readonly<Record<string, ObserverJson>>>>;
+  readonly capabilities: Readonly<Record<string, readonly ObserverDesktopActionSpec[]>>;
+}
+
+export interface ObserverTakeoverStep {
+  readonly target: string;
+  readonly action: string;
+  readonly args: Readonly<Record<string, ObserverJson>>;
+  readonly reason: string;
+}
+
+export interface ObserverTakeoverPlan {
+  readonly id: string;
+  readonly summary: string;
+  readonly continueAfter: boolean;
+  readonly steps: readonly ObserverTakeoverStep[];
+}
+
+export interface ObserverStepExecution {
+  readonly index: number;
+  readonly target: string;
+  readonly action: string;
+  readonly args: Readonly<Record<string, ObserverJson>>;
+  readonly reason: string;
+  readonly risk: "read" | "write" | "destructive";
+  readonly status: "pending" | "running" | "done" | "failed" | "skipped" | "undone";
+  readonly summary: string;
+  readonly data?: ObserverJson;
+  readonly canUndo: boolean;
+}
+
+export interface ObserverPlanState {
+  readonly planId: string;
+  readonly turnId: string;
+  readonly status: "pending" | "running" | "executed" | "partial" | "failed" | "rejected" | "undone";
+  readonly summary: string;
+  readonly steps: readonly ObserverStepExecution[];
+}
+
+export interface ObserverParsedDesktopReply {
+  readonly prose: string;
+  readonly plan: ObserverTakeoverPlan | null;
+  readonly parseError: string | null;
+}
+
+/** 仅向桌面内受信任助手暴露的受控桌面执行桥，具体执行与审计仍留在 Observer 宿主。 */
+export interface ObserverDesktopTakeover {
+  readonly isRunning: boolean;
+  readonly runningPlanId: string | null;
+  inspect(): ObserverDesktopInspection;
+  shouldAttachContext(text: string, options?: { readonly followup?: boolean }): boolean;
+  buildContextPreamble(): string;
+  parseReply(replyText: string, planKeyPrefix: string): ObserverParsedDesktopReply;
+  humanizeStep(step: Pick<ObserverTakeoverStep, "target" | "action" | "reason">): {
+    readonly appLabel: string;
+    readonly actionLabel: string;
+  };
+  ensurePlanState(plan: ObserverTakeoverPlan, turnId: string): ObserverPlanState;
+  runPlan(plan: ObserverTakeoverPlan, turnId: string, onlyIndex?: number): Promise<ObserverPlanState>;
+  rejectPlan(plan: ObserverTakeoverPlan, turnId: string): Promise<void>;
+  undoPlan(planId: string): Promise<void>;
+  canUndo(planId: string): boolean;
+  stop(): void;
+  loadAudit(): Promise<void>;
+  subscribe(listener: () => void): () => void;
+}
+
 /** 只在桌面提供方就绪时交给获准的根应用。传递素材不触发发送。 */
 export interface ObserverDesktopBridge {
   registerApp(control: ObserverDesktopAppControl): () => void;
   sendContext(item: ObserverDesktopContextItem): void;
   openAssistant(): void;
+  readonly takeover?: ObserverDesktopTakeover;
 }
 
 /** 只允许将原对象交回本次挂载。宿主内部保管原生令牌或浏览器句柄。 */

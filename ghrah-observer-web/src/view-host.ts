@@ -1,4 +1,7 @@
-import type { ObserverConnection, ObserverDesktopBridge, ObserverHost, ObserverSession, ObserverTextFiles } from "./host-contract.ts";
+import type {
+  ObserverConnection, ObserverDesktopBridge, ObserverDesktopTakeover,
+  ObserverHost, ObserverSession, ObserverTextFiles,
+} from "./host-contract.ts";
 
 /** 仅在视图内部使用，不把创建文件会话的工厂交给构件。 */
 export interface MountHost extends ObserverHost {
@@ -46,6 +49,33 @@ export function viewHost(base: MountHost, root = true) {
     },
   });
   const bridge = root && base.desktop;
+  const rawTakeover = bridge && bridge.takeover;
+  const takeover = rawTakeover && Object.freeze<ObserverDesktopTakeover>({
+    get isRunning() { return !lifetime.aborted && rawTakeover.isRunning; },
+    get runningPlanId() { return lifetime.aborted ? null : rawTakeover.runningPlanId; },
+    inspect: () => lifetime.aborted
+      ? { desktopId: "", frontWindow: null, availableApps: [], windows: [], appStates: {}, capabilities: {} }
+      : rawTakeover.inspect(),
+    shouldAttachContext: (text, options) => !lifetime.aborted && rawTakeover.shouldAttachContext(text, options),
+    buildContextPreamble: () => lifetime.aborted ? "" : rawTakeover.buildContextPreamble(),
+    parseReply: (replyText, prefix) => lifetime.aborted
+      ? { prose: replyText, plan: null, parseError: null }
+      : rawTakeover.parseReply(replyText, prefix),
+    humanizeStep: (step) => rawTakeover.humanizeStep(step),
+    ensurePlanState: (plan, turnId) => rawTakeover.ensurePlanState(plan, turnId),
+    runPlan: async (plan, turnId, onlyIndex) => lifetime.aborted
+      ? rawTakeover.ensurePlanState(plan, turnId)
+      : rawTakeover.runPlan(plan, turnId, onlyIndex),
+    rejectPlan: async (plan, turnId) => { if (!lifetime.aborted) await rawTakeover.rejectPlan(plan, turnId); },
+    undoPlan: async (planId) => { if (!lifetime.aborted) await rawTakeover.undoPlan(planId); },
+    canUndo: (planId) => !lifetime.aborted && rawTakeover.canUndo(planId),
+    stop() { if (!lifetime.aborted) rawTakeover.stop(); },
+    loadAudit: async () => { if (!lifetime.aborted) await rawTakeover.loadAudit(); },
+    subscribe(listener) {
+      if (lifetime.aborted) return () => {};
+      return track(rawTakeover.subscribe(() => { if (!lifetime.aborted) listener(); }));
+    },
+  });
   const desktop = bridge && Object.freeze<ObserverDesktopBridge>({
     registerApp(control) {
       if (lifetime.aborted) return () => {};
@@ -60,6 +90,7 @@ export function viewHost(base: MountHost, root = true) {
     },
     sendContext(item) { if (!lifetime.aborted) bridge.sendContext(item); },
     openAssistant() { if (!lifetime.aborted) bridge.openAssistant(); },
+    ...(takeover ? { takeover } : {}),
   });
   const host = Object.freeze<ObserverHost>({
     ...(session && { session }),

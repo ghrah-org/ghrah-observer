@@ -15,6 +15,17 @@ interface Layout {
 
 export type Frame = Readonly<Layout>;
 
+export type ArrangeLayout = "side-by-side" | "focus-split" | "grid" | "cascade";
+
+export interface SavedFrame {
+  readonly id: string;
+  readonly minimized: boolean;
+  readonly maximized: boolean;
+  readonly z: number;
+  readonly free: Rect;
+  readonly zone?: Zone;
+}
+
 export interface WindowRef { readonly entry: string; readonly id: string }
 
 export function useWindows(windows: Readonly<Ref<readonly WindowRef[]>>) {
@@ -81,6 +92,93 @@ export function useWindows(windows: Readonly<Ref<readonly WindowRef[]>>) {
     const frame = frames.get(id);
     if (active?.id === id) active.cancel();
     if (frame) frame.maximized = !frame.maximized;
+  }
+  function setMaximized(id: string, desired: boolean) {
+    const frame = frames.get(id);
+    if (!frame) return;
+    if (active?.id === id) active.cancel();
+    frame.minimized = false;
+    frame.maximized = desired;
+    frame.zone = undefined;
+    if (front.value?.id !== id) frame.z = ++layer;
+  }
+  function arrange(ids: readonly string[], layout: ArrangeLayout): SavedFrame[] {
+    const valid = ids.filter(id => frames.has(id));
+    if (!valid.length) return [];
+    const saved: SavedFrame[] = valid.map(id => {
+      const f = frames.get(id)!;
+      return { id, minimized: f.minimized, maximized: f.maximized, z: f.z, free: { ...f.free }, zone: f.zone };
+    });
+    const size = area.value.width > 0 && area.value.height > 0
+      ? area.value
+      : { width: Math.max(640, window.innerWidth), height: Math.max(480, window.innerHeight - 80) };
+    const pad = 12;
+    const gap = 12;
+    const availW = Math.max(320, size.width - pad * 2);
+    const availH = Math.max(240, size.height - pad * 2);
+    valid.forEach((id, index) => {
+      const frame = frames.get(id)!;
+      if (active?.id === id) active.cancel();
+      frame.minimized = false;
+      frame.maximized = false;
+      frame.zone = undefined;
+      frame.z = ++layer;
+      if (layout === "cascade") {
+        const w = Math.min(920, Math.round(availW * 0.72));
+        const h = Math.min(680, Math.round(availH * 0.76));
+        const step = 32;
+        frame.free = {
+          left: pad + Math.min(index * step, Math.max(0, availW - w)),
+          top: pad + Math.min(index * step, Math.max(0, availH - h)),
+          width: w, height: h,
+        };
+      } else if (layout === "grid") {
+        const cols = Math.ceil(Math.sqrt(valid.length));
+        const rows = Math.ceil(valid.length / cols);
+        const cellW = Math.floor((availW - gap * (cols - 1)) / cols);
+        const cellH = Math.floor((availH - gap * (rows - 1)) / rows);
+        const col = index % cols;
+        const row = Math.floor(index / cols);
+        frame.free = {
+          left: pad + col * (cellW + gap),
+          top: pad + row * (cellH + gap),
+          width: cellW, height: cellH,
+        };
+      } else if (layout === "focus-split" && valid.length >= 2) {
+        const leftW = Math.floor((availW - gap) * 0.62);
+        const rightW = availW - gap - leftW;
+        if (index === 0) {
+          frame.free = { left: pad, top: pad, width: leftW, height: availH };
+        } else {
+          const rightCount = valid.length - 1;
+          const cellH = Math.floor((availH - gap * (rightCount - 1)) / rightCount);
+          frame.free = {
+            left: pad + leftW + gap,
+            top: pad + (index - 1) * (cellH + gap),
+            width: rightW, height: cellH,
+          };
+        }
+      } else {
+        const cellW = Math.floor((availW - gap * (valid.length - 1)) / valid.length);
+        frame.free = {
+          left: pad + index * (cellW + gap),
+          top: pad, width: cellW, height: availH,
+        };
+      }
+    });
+    return saved;
+  }
+  function restoreFrames(saved: readonly SavedFrame[]) {
+    for (const item of saved) {
+      const frame = frames.get(item.id);
+      if (!frame) continue;
+      if (active?.id === item.id) active.cancel();
+      frame.minimized = item.minimized;
+      frame.maximized = item.maximized;
+      frame.z = item.z;
+      frame.free = { ...item.free };
+      frame.zone = item.zone;
+    }
   }
   // 移动中仅渲染草稿。贴靠和最大化都保留自由窗口尺寸。
   function begin(id: string, x: number, y: number, cleanup: () => void, edge?: Edge) {
@@ -149,7 +247,7 @@ export function useWindows(windows: Readonly<Ref<readonly WindowRef[]>>) {
 
   const visible = readonly(frames);
   return { lookup: (id: string) => visible.get(id), stage, front: computed(() => front.value?.id),
-    raise, focus, minimize, maximize, begin, rect, preview };
+    raise, focus, minimize, maximize, setMaximized, arrange, restoreFrames, begin, rect, preview };
 }
 
 export function geometry({ width, height, top, left }: Rect) {
