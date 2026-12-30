@@ -78,22 +78,25 @@ def _status(state="running", generation="current"):
     }
 
 
-@pytest.mark.parametrize("platform", ["nt", "posix"])
+@pytest.mark.parametrize("platform", ["win32", "linux", "darwin", "other"])
 def test_desktop_mapping_environment(tmp_path, monkeypatch, platform):
+    monkeypatch.setattr(runtime, "sys", SimpleNamespace(platform=platform))
+    name = "nt" if platform == "win32" else "posix"
     inherited = {
         "SystemRoot": str(tmp_path / "Windows"),
-        "GHRAH_WINDOWS_MAPPING": "0" if platform == "nt" else "1",
+        "GHRAH_WINDOWS_MAPPING": "0" if name == "nt" else "1",
         "GHRAH_SHARED_MAPPING": "1",
         "GHRAH_SHARED_MAPPING_LEGACY": "0",
         "GHRAH_MAPPING_ADMISSION": "disabled",
     }
     monkeypatch.setattr(
-        runtime, "os", SimpleNamespace(name=platform, environ=inherited, pathsep=os.pathsep)
+        runtime, "os", SimpleNamespace(name=name, environ=inherited, pathsep=os.pathsep)
     )
     env = runtime._environment(tmp_path)
-    assert env.get("GHRAH_WINDOWS_MAPPING") == ("1" if platform == "nt" else None)
-    assert "GHRAH_SHARED_MAPPING" not in env
-    assert "GHRAH_SHARED_MAPPING_LEGACY" not in env
+    assert env.get("GHRAH_WINDOWS_MAPPING") == ("1" if name == "nt" else None)
+    expected = None if platform == "other" else "1"
+    assert env.get("GHRAH_SHARED_MAPPING") == expected
+    assert env.get("GHRAH_SHARED_MAPPING_LEGACY") == expected
     assert "GHRAH_MAPPING_ADMISSION" not in env
 
 

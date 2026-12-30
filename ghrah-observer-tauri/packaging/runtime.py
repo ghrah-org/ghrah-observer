@@ -42,6 +42,9 @@ def _environment(state: Path) -> dict[str, str]:
         PYTHONSAFEPATH="1",
         PYTHONDONTWRITEBYTECODE="1",
     )
+    if sys.platform in ("linux", "darwin", "win32"):
+        # 受管端协商普通 RPC 双向映射，旧端仍可显式读取模型窗口。
+        env.update(GHRAH_SHARED_MAPPING="1", GHRAH_SHARED_MAPPING_LEGACY="1")
     if os.name == "nt":
         system = Path(os.environ["SystemRoot"])
         env.update(
