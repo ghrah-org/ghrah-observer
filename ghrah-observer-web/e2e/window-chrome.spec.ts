@@ -185,3 +185,22 @@ test("合成器接管松键后，下一次只有鼠标按下仍可拖动，经�
   });
   expect(await actions(page)).toEqual(["attach", "integrate", "drag"]);
 });
+
+test("顶栏与升级共用退出检查，桌面命令未确认时保留窗口", async ({ page, desktop }) => {
+  await native(page);
+  await page.goto(desktop);
+  const votes = () => page.evaluate(async () => [
+    await Reflect.get(window, "__ghrahPrepareExit")(),
+    (await Reflect.get(window, "__ghrahPrepareUpgrade")()).state,
+  ]);
+  await expect(page.locator(".obs-bar .connected")).toBeVisible();
+  expect(await votes()).toEqual(["ready", "ready"]);
+  await page.evaluate(() => {
+    window.addEventListener("beforeunload", event => event.preventDefault(), { once: true });
+  });
+  expect(await votes()).toEqual(["unsaved", "ready"]);
+  await page.evaluate(() => { WebSocket.prototype.send = () => {}; });
+  await start(page).click();
+  await page.locator("#obs-launcher").getByRole("button", { name: "桌面设置", exact: true }).click();
+  expect(await votes()).toEqual(["pending", "pending"]);
+});

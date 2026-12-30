@@ -5,9 +5,9 @@
 | 包 | 版本和修订 | 直接依赖 | 安装内容 |
 | --- | --- | --- | --- |
 | [ghrah-observer-backend](../../../ghrah-observer-backend/ghrah/recipe.toml) | 0.1.0-alpha.0 / 14 | ghrah-kernel 0.1.0-alpha.0，最低修订 4 | wheel 0.1.0a0、[服务声明](../../../ghrah-observer-backend/observer.toml) |
-| [ghrah-observer](../../../ghrah/observer-web.toml) | 0.3.0-alpha.0 / 29 | ghrah-observer-backend 0.1.0-alpha.0，最低修订 12 | `shell` 导出四个基础文件、六对壁纸与缩略图、清单及许可，`style` 导出 theme.css 和 tokens.json |
+| [ghrah-observer](../../../ghrah/observer-web.toml) | 0.3.0-alpha.0 / 32 | ghrah-observer-backend 0.1.0-alpha.0，最低修订 12 | `shell` 导出四个基础文件、六对壁纸与缩略图、清单及许可，`style` 导出 theme.css 和 tokens.json |
 
-壳修订 29 同时支持桌面右键菜单和顶栏窗口操作。它将顶栏左侧与 Dock 的应用入口合为同一个开始菜单，撤下时钟后的主窗口按钮。配合[宿主 0.3.0-alpha.11](../../../ghrah-observer-tauri/README.md#桌面顶栏)可通过菜单和顶栏空白区管理桌面窗口。浏览器沿用应用搜索、启动和固定。
+壳修订 32 将修订 30 的[退出与设置恢复](../../../ghrah-observer-tauri/README.md#退出与设置恢复)与修订 29 的顶栏窗口操作合并。它将顶栏左侧与 Dock 的应用入口合为同一个开始菜单，撤下时钟后的主窗口按钮。配合[宿主 0.3.0-alpha.11](../../../ghrah-observer-tauri/README.md#桌面顶栏)可通过菜单和顶栏空白区管理桌面窗口。浏览器沿用应用搜索、启动和固定。
 
 壳修订 28 接管桌面空白处、Dock 和桌面快捷方式的右键菜单。右键应用可启动、显示或最小化窗口，也可调整固定状态。右键空白处可打开桌面设置、切换快捷方式和 Dock 自动收起。按方向键选择，回车执行，Esc 取消。桌面保留应用自定义菜单、文字编辑和选区复制，并拦截送达页面的 F5、Ctrl+R 和 Cmd+R。浏览器工具栏仍可刷新整页，刷新会丢失本次桌面会话。
 
