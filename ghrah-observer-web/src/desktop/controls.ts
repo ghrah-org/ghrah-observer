@@ -1,4 +1,5 @@
-import { h, nextTick, onMounted, onUnmounted, ref } from "vue";
+import { menuTarget, renderMenu, type MenuTarget } from "./context-menu.ts";
+import { h, nextTick, onMounted, onUnmounted, ref, shallowRef } from "vue";
 import type { Actions, Entry } from "./entries.ts";
 import type { usePreferences } from "./preferences.ts";
 import { useLauncher } from "./launcher.ts";
@@ -13,12 +14,13 @@ import { language, t } from "./locale.ts";
 export function useControls(actions: Actions, canHide: () => boolean, focusWindow: () => void,
   settings: ReturnType<typeof usePreferences>) {
   type Panel = "launcher" | "start" | "tray" | "context";
-  const panel = ref<Panel | null>(null);
+  const panel = shallowRef<Panel | MenuTarget | null>(null);
   const chrome = useWindowChrome();
   const more = ref(false);
   const contextX = ref(0);
   const expanded = () => panel.value === "launcher" || panel.value === "start";
-  const visibility = useDockVisibility(canHide, () => panel.value === "launcher");
+  const menu = () => typeof panel.value === "object" ? panel.value : null;
+  const visibility = useDockVisibility(canHide, () => panel.value === "launcher" || !!menu()?.dock);
   let trigger: HTMLElement | null = null;
   const launcher = useLauncher(actions, dismiss, settings.unpinned, settings.failed);
   const bar = useTray(actions, dismiss);
@@ -38,13 +40,31 @@ export function useControls(actions: Actions, canHide: () => boolean, focusWindo
       void nextTick(() => document.querySelector<HTMLElement>(".obs-context button")?.focus());
     }
   }
+  function contextMenu(event: MouseEvent) {
+    const target = menuTarget(event);
+    if (!target) return;
+    more.value = false;
+    trigger = target.trigger;
+    panel.value = target;
+  }
+  function closeMenu() {
+    if (menu()) panel.value = null;
+  }
   function outside(event: Event) {
     const target = event.target as Element;
+    if (!target.closest(".obs-context-menu")) closeMenu();
     if (!target.closest(".obs-popup,[aria-controls^=obs-]")) panel.value = null;
     if (!target.closest(".obs-shelf,[aria-controls=obs-dock]")) visibility.reset();
   }
-  function escape(event: KeyboardEvent) {
-    if (event.key !== "Escape" || event.isComposing || event.defaultPrevented) return;
+  function keydown(event: KeyboardEvent) {
+    if (event.isComposing || event.defaultPrevented) return;
+    // 所有窗口共用一张页面。保留已由应用处理的按键，阻止 WebView 默认刷新。
+    if (event.key === "F5" || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "r")) {
+      event.preventDefault();
+      return;
+    }
+    if (event.key === "Tab" && menu()) dismiss();
+    if (event.key !== "Escape") return;
     if (panel.value && more.value) {
       more.value = false;
       document.querySelector<HTMLElement>(".obs-system > button[aria-expanded]")?.focus();
@@ -81,15 +101,22 @@ export function useControls(actions: Actions, canHide: () => boolean, focusWindo
   }
   onMounted(() => {
     document.addEventListener("pointerdown", outside, true);
-    document.addEventListener("keydown", escape);
+    document.addEventListener("keydown", keydown);
+    window.addEventListener("blur", closeMenu);
+    window.addEventListener("resize", closeMenu);
     window.addEventListener("blur", visibility.reset);
   });
   onUnmounted(() => {
     document.removeEventListener("pointerdown", outside, true);
-    document.removeEventListener("keydown", escape);
+    document.removeEventListener("keydown", keydown);
+    window.removeEventListener("blur", closeMenu);
+    window.removeEventListener("resize", closeMenu);
     window.removeEventListener("blur", visibility.reset);
   });
   return {
+    contextMenu,
+    menu: (items: Entry[], front?: string) =>
+      renderMenu(menu(), items, front, actions, settings, launcher.pinAction, dismiss),
     move: visibility.move, leave: visibility.leave,
     bar: (items: Entry[], active: Entry | undefined, online: boolean) =>
       bar(items, active, online, panel.value === "tray", e => toggle("tray", e), dockButton(), startButton(),

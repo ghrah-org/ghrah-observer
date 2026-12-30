@@ -138,6 +138,7 @@ export const Desktop = defineComponent({
       const connected = session.status.value === "connected";
       return h("main", {
         lang: language, class: ["obs-desktop", { compact: settings.compact.value, "auto-hide": settings.autoHide.value }],
+        onContextmenu: controls.contextMenu,
         onPointermoveCapture: controls.move, onPointerleave: controls.leave, onPointercancel: controls.leave,
       }, [
         settings.background.value,
@@ -173,6 +174,7 @@ export const Desktop = defineComponent({
         h("div", { class: "obs-shelf", ref: settings.widgetArea.shelf }, [
           controls.dock(list, wm.front.value), controls.launcher(list),
         ]),
+        controls.menu(list, wm.front.value),
         statusMessage(session),
         controls.topMenu(list), controls.borders(),
       ]);

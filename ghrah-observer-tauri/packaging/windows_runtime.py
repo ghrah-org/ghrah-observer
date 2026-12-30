@@ -65,9 +65,20 @@ def _bootstrap(args: argparse.Namespace, root: Path) -> None:
     ):
         raise ValueError("工具链依赖或 Python 版本不符")
     wheels = []
-    for item in (receipt, receipt["mei"]):
+    items = [receipt, receipt["mei"]]
+    if "ability_format" in receipt:
+        author = receipt["ability_format"]
+        if author["wheel"] != f"ghrah_ability_format-{author['version']}-py3-none-any.whl":
+            raise ValueError("作者规则版本或文件名不符")
+        items.append(author)
+    for item in items:
         wheel = tools / item["wheel"]
-        if wheel.parent != tools or wheel.suffix != ".whl" or _sha(wheel) != item["wheel_sha256"]:
+        if (
+            wheel.is_symlink()
+            or wheel.parent != tools
+            or wheel.suffix != ".whl"
+            or _sha(wheel) != item["wheel_sha256"]
+        ):
             raise ValueError("工具链 wheel 与回执不符")
         wheels.append(wheel)
     python = _copy_python(root)
