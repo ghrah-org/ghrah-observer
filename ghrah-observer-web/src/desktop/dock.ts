@@ -10,7 +10,7 @@ export function dock(entries: Entry[], actions: Actions, front: string | undefin
       "aria-expanded": expanded, onClick: toggle },
     [h("span", { class: "obs-badge grid", "aria-hidden": "true" })]),
     ...entries.map(item => h("button", {
-      key: item.key, title: item.title, "aria-label": item.title, disabled: actions.disabled(item),
+      key: item.key, "data-obs-entry": item.key, title: item.title, "aria-label": item.title, disabled: actions.disabled(item),
       class: { active: !!front && front === item.frame?.id, running: !!item.app },
       onClick: () => actions.toggle(item),
     }, [badge(item)])),

@@ -313,3 +313,43 @@
 @media (max-width: 940px) {
   .obs-bar[data-chrome] > span, .obs-bar[data-chrome] > time { display: none; }
 }
+
+.obs-context-menu {
+  z-index: 4;
+  padding: 5px;
+  border-radius: 12px;
+  width: max-content;
+  min-width: min(184px, calc(100vw - 12px));
+  max-width: min(300px, calc(100vw - 12px));
+  max-height: calc(100dvh - 12px);
+  user-select: none;
+}
+.obs-context-menu button {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 8px 12px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+}
+.obs-context-menu button > :first-child { color: #a4e6dd; text-align: center; }
+.obs-context-menu button > :last-child { overflow-wrap: anywhere; }
+.obs-context-menu button:enabled:hover, .obs-context-menu button:focus-visible { background: #ffffff21; }
+.obs-context-menu button:disabled { opacity: .5; }
+.obs-context-menu .obs-badge { width: 18px; height: 18px; font-size: 11px; }
+.obs-context-menu header {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 12px 10px;
+  margin-bottom: 4px;
+  border-bottom: var(--edge);
+  font-size: 13px;
+}
+.obs-context-menu strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

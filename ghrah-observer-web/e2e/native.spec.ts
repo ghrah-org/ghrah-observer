@@ -35,6 +35,14 @@ test("原生应用启动、同修订更名、关闭确认、断序恢复和退�
     await expect(page.getByRole("button", { name: "新建窗口" })).toHaveCount(0);
     const id = await render.getAttribute("data-window");
     const main = await scene.getAttribute("data-window");
+    // 浏览器导航会重建整个桌面。打开和取消右键菜单、按刷新键都应保留两个映射。
+    await page.getByRole("button", { name: "显示 Dock" }).click();
+    await dock.click({ button: "right" });
+    await expect(page.getByRole("menu")).toBeVisible();
+    await page.keyboard.press("Escape");
+    for (const key of ["F5", "Control+r", "Meta+Shift+r"]) await page.keyboard.press(key);
+    await expect(scene).toHaveAttribute("data-window", main!);
+    await expect(render).toHaveAttribute("data-window", id!);
     step("rename");
     await expect(result).toHaveAttribute("data-window", id!);
     const close = result.getByRole("button", { name: "关闭窗口" });
