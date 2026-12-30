@@ -131,6 +131,7 @@ export function usePreferences(store: PreferenceStore, connected: () => boolean,
     const preferencesControl: ObserverDesktopAppControl = {
       appId: "preferences",
       title: en ? "Desktop Settings" : "桌面设置",
+      keywords: ["壁纸", "Dock", "快捷方式", "桌面图标", "桌面设置", "偏好设置", "wallpaper", "dock"],
       getState: () => ({
         wallpaper: wallpaper.active.value,
         wallpaper_fit: wallpaper.fit.value,
@@ -149,6 +150,10 @@ export function usePreferences(store: PreferenceStore, connected: () => boolean,
           description: "切换内置壁纸或经典背景，参数 wallpaper 可填 ID（如 morning-at-sea、blue-mystic、i-see-stars、dawn）或中文名（如 海上清晨、蓝境、繁星），可选 fit 为 cover 或 contain",
           risk: "write",
           parameters: { wallpaper: "壁纸 ID 或名称", fit: "可选铺满方式 cover | contain" },
+          paramSpecs: {
+            wallpaper: { type: "string", required: true },
+            fit: { enum: ["cover", "contain"] },
+          },
         },
         {
           name: "set_layout",
@@ -160,6 +165,11 @@ export function usePreferences(store: PreferenceStore, connected: () => boolean,
             compact_dock: "可选布尔值，紧凑 Dock",
             show_shortcuts: "可选布尔值，显示桌面图标",
           },
+          paramSpecs: {
+            auto_hide: { type: "boolean" },
+            compact_dock: { type: "boolean" },
+            show_shortcuts: { type: "boolean" },
+          },
         },
         {
           name: "set_widgets",
@@ -170,6 +180,11 @@ export function usePreferences(store: PreferenceStore, connected: () => boolean,
             calendar: "可选布尔值，显示桌面月历",
             focus: "可选布尔值，显示专注计时",
             note: "可选布尔值，显示便签",
+          },
+          paramSpecs: {
+            calendar: { type: "boolean" },
+            focus: { type: "boolean" },
+            note: { type: "boolean" },
           },
         },
       ],
@@ -197,7 +212,7 @@ export function usePreferences(store: PreferenceStore, connected: () => boolean,
             ok: wallpaper.active.value === matched.id,
             summary: wallpaper.active.value === matched.id
               ? `已将壁纸切换为「${matched.zh}」`
-              : `切换壁纸「${matched.zh}」未生效，请检查桌面连接状态。`,
+              : (wallpaper.error.value || `切换壁纸「${matched.zh}」未生效，请检查桌面连接状态。`),
             data: { wallpaper: wallpaper.active.value, fit: wallpaper.fit.value },
             undo: wallpaper.active.value === matched.id
               ? async () => { await wallpaper.select(prevId, prevFit); }
@@ -267,6 +282,7 @@ export function usePreferences(store: PreferenceStore, connected: () => boolean,
     const widgetsControl: ObserverDesktopAppControl = {
       appId: "widgets",
       title: language === "en" ? "Desktop Widgets" : "桌面小组件",
+      keywords: ["小组件", "月历", "日历", "专注计时", "番茄钟", "倒计时", "便签", "便笺", "calendar", "timer", "focus", "note"],
       getState: () => {
         const now = Date.now();
         const leftMs = timeLeft(tools.focusTimer, now);
@@ -293,6 +309,7 @@ export function usePreferences(store: PreferenceStore, connected: () => boolean,
           description: "替换桌面便签正文并自动显示便签小组件（正文通过 content_ref=reply 传入）",
           risk: "write",
           parameters: { text: "便签正文" },
+          contentRef: true,
         },
         {
           name: "append_note",
@@ -300,6 +317,7 @@ export function usePreferences(store: PreferenceStore, connected: () => boolean,
           description: "向桌面便签末尾追加文本并自动显示便签小组件",
           risk: "write",
           parameters: { text: "要追加的文本" },
+          contentRef: true,
         },
         {
           name: "clear_note",
@@ -313,6 +331,9 @@ export function usePreferences(store: PreferenceStore, connected: () => boolean,
           description: "启动、暂停、切换或重置桌面专注计时器（action 为 start | pause | reset | toggle）",
           risk: "write",
           parameters: { action: "start | pause | reset | toggle" },
+          paramSpecs: {
+            action: { enum: ["start", "pause", "reset", "toggle"], required: true },
+          },
         },
       ],
       invoke(action, args): ObserverDesktopActionResult {

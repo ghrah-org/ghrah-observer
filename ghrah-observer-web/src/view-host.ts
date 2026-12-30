@@ -82,6 +82,7 @@ export function viewHost(base: MountHost, root = true) {
       let live = true;
       const release = bridge.registerApp({
         appId: control.appId, title: control.title, actions: control.actions,
+        ...(control.keywords ? { keywords: control.keywords } : {}),
         getState: () => live && !lifetime.aborted ? control.getState() : {},
         invoke: (action, args) => live && !lifetime.aborted
           ? control.invoke(action, args) : { ok: false, summary: "应用已撤回" },

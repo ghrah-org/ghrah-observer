@@ -33,35 +33,61 @@ const sampleInspection: ObserverDesktopInspection = {
   capabilities: {
     desktop: SYSTEM_DESKTOP_ACTIONS,
     preferences: [
-      { name: "set_wallpaper", title: "切换桌面壁纸", description: "切换壁纸", risk: "write", parameters: { wallpaper: "ID", fit: "mode" } },
-      { name: "set_widgets", title: "切换桌面小组件显示", description: "切换小组件", risk: "write", parameters: { calendar: "bool", focus: "bool", note: "bool" } },
+      {
+        name: "set_wallpaper", title: "切换桌面壁纸", description: "切换壁纸", risk: "write",
+        parameters: { wallpaper: "ID", fit: "mode" },
+        paramSpecs: { wallpaper: { type: "string", required: true }, fit: { enum: ["cover", "contain"] } },
+      },
+      {
+        name: "set_widgets", title: "切换桌面小组件显示", description: "切换小组件", risk: "write",
+        parameters: { calendar: "bool", focus: "bool", note: "bool" },
+        paramSpecs: { calendar: { type: "boolean" }, focus: { type: "boolean" }, note: { type: "boolean" } },
+      },
     ],
     widgets: [
       { name: "read_widgets", title: "读取小组件内容", description: "读取", risk: "read" },
-      { name: "write_note", title: "写入桌面便签", description: "写入", risk: "write", parameters: { text: "正文" } },
-      { name: "focus_timer", title: "控制专注计时", description: "计时", risk: "write", parameters: { action: "start" } },
+      { name: "write_note", title: "写入桌面便签", description: "写入", risk: "write", parameters: { text: "正文" }, contentRef: true },
+      {
+        name: "focus_timer", title: "控制专注计时", description: "计时", risk: "write",
+        parameters: { action: "start" },
+        paramSpecs: { action: { enum: ["start", "pause", "reset", "toggle"], required: true } },
+      },
+    ],
+    music: [
+      {
+        name: "play_track", title: "播放曲目", description: "播放", risk: "write",
+        paramSpecs: { title: { type: "string", required: true }, volume: { type: "number" } },
+      },
     ],
   },
+  appTitles: { desktop: "桌面", subject: "Agent", preferences: "桌面设置", widgets: "桌面小组件", music: "音乐播放器" },
+  appKeywords: ["壁纸", "便签", "专注计时", "播放音乐"],
 };
 
-test("普通闲聊不附带桌面上下文，桌面/小组件/壁纸/窗口请求触发上下文注入", () => {
+test("普通闲聊不附带桌面上下文，桌面/小组件/壁纸/已注册应用关键词触发上下文注入", () => {
   assert.equal(routeDesktopContext("帮我解释一下 Raft 共识算法", sampleInspection), false);
   assert.equal(routeDesktopContext("写一首关于春天的短诗", sampleInspection), false);
   assert.equal(routeDesktopContext("把壁纸换成海上清晨", sampleInspection), true);
   assert.equal(routeDesktopContext("在便签里记下明天十点开会", sampleInspection), true);
   assert.equal(routeDesktopContext("打开专注计时并开始", sampleInspection), true);
   assert.equal(routeDesktopContext("把桌面设置和 Agent 窗口左右并排", sampleInspection), true);
+  assert.equal(routeDesktopContext("帮我播放音乐", sampleInspection), true);
   assert.equal(routeDesktopContext("普通文本", sampleInspection, { followup: true }), true);
 });
 
-test("上下文构造块使用 v2 批量工具协议且便签写入走 content_ref", () => {
+test("上下文构造块使用自描述带类型 caps，新应用自动生效无需硬编码", () => {
   const preamble = buildDesktopContextPreamble(sampleInspection);
   assert.ok(preamble.startsWith(DESKTOP_CONTEXT_BEGIN));
   assert.ok(preamble.endsWith(DESKTOP_CONTEXT_END));
   const payload = JSON.parse(preamble.slice(DESKTOP_CONTEXT_BEGIN.length, -DESKTOP_CONTEXT_END.length).trim());
   assert.equal(payload.client_tools, "v2");
-  assert.ok(payload.caps.widgets.includes("write_note(content_ref)"));
-  assert.ok(payload.caps.preferences.includes("set_wallpaper(wallpaper,fit)"));
+  assert.ok(payload.caps.widgets.includes("write_note(content_ref!)"));
+  assert.ok(payload.caps.preferences.includes("set_wallpaper(wallpaper!,fit:cover|contain)"));
+  assert.ok(payload.caps.music.includes("play_track(title!,volume:num)"));
+  assert.deepEqual(
+    humanizeDesktopStep({ target: "music", action: "play_track", reason: "" }, sampleInspection.capabilities, sampleInspection.appTitles),
+    { appLabel: "音乐播放器", actionLabel: "播放曲目" },
+  );
 });
 
 test("解析原生计划头与 content_ref 正文，并拒绝伪造或无效计划", () => {

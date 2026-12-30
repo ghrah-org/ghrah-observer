@@ -175,9 +175,18 @@ export function useDesktopTakeover(deps: {
     const capabilities: Record<string, readonly ObserverDesktopActionSpec[]> = {
       desktop: SYSTEM_DESKTOP_ACTIONS,
     };
+    const appTitles: Record<string, string> = { desktop: "桌面" };
+    const keywordSet = new Set<string>();
+    for (const app of availableApps) {
+      appTitles[app.appId] = app.title;
+    }
     for (const reg of controls.values()) {
       const id = reg.control.appId.toLowerCase();
       capabilities[id] = reg.control.actions;
+      appTitles[id] = reg.control.title;
+      for (const kw of reg.control.keywords ?? []) {
+        if (kw.trim()) keywordSet.add(kw.trim());
+      }
       try {
         appStates[id] = reg.control.getState();
       } catch { /* 读取单个应用状态失败不阻断整体巡检。 */ }
@@ -189,6 +198,8 @@ export function useDesktopTakeover(deps: {
       windows,
       appStates,
       capabilities,
+      appTitles,
+      appKeywords: Array.from(keywordSet),
     };
   }
 
@@ -686,10 +697,12 @@ export function useDesktopTakeover(deps: {
       return buildDesktopContextPreamble(inspectDesktop());
     },
     parseReply(replyText: string, planKeyPrefix: string) {
-      return parseTakeoverPlan(replyText, planKeyPrefix, inspectDesktop().capabilities);
+      const inspection = inspectDesktop();
+      return parseTakeoverPlan(replyText, planKeyPrefix, inspection.capabilities, inspection.appTitles);
     },
     humanizeStep(step: Pick<ObserverTakeoverStep, "target" | "action" | "reason">) {
-      return humanizeDesktopStep(step, inspectDesktop().capabilities);
+      const inspection = inspectDesktop();
+      return humanizeDesktopStep(step, inspection.capabilities, inspection.appTitles);
     },
     ensurePlanState,
     runPlan,

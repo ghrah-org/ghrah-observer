@@ -4,6 +4,7 @@
 import type {
   ObserverDesktopActionSpec,
   ObserverDesktopInspection,
+  ObserverDesktopParamSpec,
   ObserverJson,
   ObserverParsedDesktopReply,
   ObserverTakeoverPlan,
@@ -14,14 +15,6 @@ export const DESKTOP_CONTEXT_BEGIN = "[[OBSERVER_DESKTOP_CONTEXT]]";
 export const DESKTOP_CONTEXT_END = "[[/OBSERVER_DESKTOP_CONTEXT]]";
 export const MAX_TAKEOVER_STEPS = 12;
 
-const CONTENT_REF_ACTIONS = new Set([
-  "editor.write_document",
-  "editor.append_text",
-  "editor.replace_selection",
-  "widgets.write_note",
-  "widgets.append_note",
-]);
-
 export const SYSTEM_DESKTOP_ACTIONS: readonly ObserverDesktopActionSpec[] = [
   {
     name: "open_app",
@@ -29,6 +22,7 @@ export const SYSTEM_DESKTOP_ACTIONS: readonly ObserverDesktopActionSpec[] = [
     description: "启动或把指定桌面应用切到前台，参数 app 可填应用标识或标题（如 preferences、subject 或已登记应用名）",
     risk: "write",
     parameters: { app: "应用标识或名称" },
+    paramSpecs: { app: { type: "string", required: true } },
   },
   {
     name: "focus_window",
@@ -36,6 +30,7 @@ export const SYSTEM_DESKTOP_ACTIONS: readonly ObserverDesktopActionSpec[] = [
     description: "将已打开的指定窗口恢复并置于最前",
     risk: "write",
     parameters: { app: "应用标识或名称", window_id: "可选窗口 ID" },
+    paramSpecs: { app: { type: "string" }, window_id: { type: "string" } },
   },
   {
     name: "minimize_window",
@@ -43,6 +38,7 @@ export const SYSTEM_DESKTOP_ACTIONS: readonly ObserverDesktopActionSpec[] = [
     description: "最小化指定窗口",
     risk: "write",
     parameters: { app: "应用标识或名称", window_id: "可选窗口 ID" },
+    paramSpecs: { app: { type: "string" }, window_id: { type: "string" } },
   },
   {
     name: "maximize_window",
@@ -50,6 +46,7 @@ export const SYSTEM_DESKTOP_ACTIONS: readonly ObserverDesktopActionSpec[] = [
     description: "切换或指定窗口的最大化状态",
     risk: "write",
     parameters: { app: "应用标识或名称", maximized: "可选布尔值，默认 true" },
+    paramSpecs: { app: { type: "string", required: true }, maximized: { type: "boolean" } },
   },
   {
     name: "close_window",
@@ -57,6 +54,7 @@ export const SYSTEM_DESKTOP_ACTIONS: readonly ObserverDesktopActionSpec[] = [
     description: "关闭指定窗口（后台保留应用与数据）",
     risk: "write",
     parameters: { app: "应用标识或名称", window_id: "可选窗口 ID" },
+    paramSpecs: { app: { type: "string" }, window_id: { type: "string" } },
   },
   {
     name: "new_window",
@@ -64,6 +62,7 @@ export const SYSTEM_DESKTOP_ACTIONS: readonly ObserverDesktopActionSpec[] = [
     description: "为运行中的应用开启一个新窗口",
     risk: "write",
     parameters: { app: "应用标识或名称" },
+    paramSpecs: { app: { type: "string", required: true } },
   },
   {
     name: "new_tab",
@@ -71,6 +70,7 @@ export const SYSTEM_DESKTOP_ACTIONS: readonly ObserverDesktopActionSpec[] = [
     description: "在指定应用窗口中新增标签页",
     risk: "write",
     parameters: { app: "应用标识或名称", window_id: "可选窗口 ID" },
+    paramSpecs: { app: { type: "string" }, window_id: { type: "string" } },
   },
   {
     name: "arrange_windows",
@@ -81,6 +81,10 @@ export const SYSTEM_DESKTOP_ACTIONS: readonly ObserverDesktopActionSpec[] = [
       layout: "side-by-side | focus-split | grid | cascade",
       apps: "可选字符串数组，指定参与排布的应用顺序",
     },
+    paramSpecs: {
+      layout: { enum: ["side-by-side", "focus-split", "grid", "cascade"], required: true },
+      apps: { type: "string[]" },
+    },
   },
   {
     name: "lend_tab",
@@ -88,6 +92,7 @@ export const SYSTEM_DESKTOP_ACTIONS: readonly ObserverDesktopActionSpec[] = [
     description: "将来源应用可借出的标签借入支持接纳的目标窗口",
     risk: "write",
     parameters: { from_app: "可选来源应用", to_app: "可选目标应用" },
+    paramSpecs: { from_app: { type: "string" }, to_app: { type: "string" } },
   },
   {
     name: "return_tab",
@@ -95,6 +100,7 @@ export const SYSTEM_DESKTOP_ACTIONS: readonly ObserverDesktopActionSpec[] = [
     description: "将借入到目标窗口的标签归还来源应用",
     risk: "write",
     parameters: { app: "可选目标应用" },
+    paramSpecs: { app: { type: "string" } },
   },
   {
     name: "transfer_text",
@@ -106,18 +112,22 @@ export const SYSTEM_DESKTOP_ACTIONS: readonly ObserverDesktopActionSpec[] = [
       to_app: "目标应用",
       mode: "可选 replace | append | quote",
     },
+    paramSpecs: {
+      from_app: { type: "string", required: true },
+      to_app: { type: "string", required: true },
+      mode: { enum: ["replace", "append", "quote"] },
+    },
   },
 ];
 
-const APP_DISPLAY_NAMES: Readonly<Record<string, string>> = {
+const FALLBACK_APP_NAMES: Readonly<Record<string, string>> = {
   desktop: "桌面",
   subject: "Agent",
-  editor: "文本编辑器",
   preferences: "桌面设置",
   widgets: "桌面小组件",
 };
 
-const ACTION_DISPLAY_NAMES: Readonly<Record<string, string>> = {
+const FALLBACK_ACTION_NAMES: Readonly<Record<string, string>> = {
   open_app: "打开应用",
   focus_window: "聚焦窗口",
   minimize_window: "最小化窗口",
@@ -129,19 +139,6 @@ const ACTION_DISPLAY_NAMES: Readonly<Record<string, string>> = {
   lend_tab: "跨窗借入标签",
   return_tab: "归还借入标签",
   transfer_text: "跨窗传递文本",
-  set_wallpaper: "切换桌面壁纸",
-  set_layout: "调整桌面布局",
-  set_widgets: "切换小组件显示",
-  read_widgets: "读取小组件内容",
-  write_note: "写入桌面便签",
-  append_note: "追加桌面便签",
-  clear_note: "清空桌面便签",
-  focus_timer: "控制专注计时",
-  read_document: "读取文档内容",
-  write_document: "更新文档内容",
-  append_text: "追加文档内容",
-  replace_selection: "替换选中内容",
-  clear_document: "清空文档",
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -183,7 +180,34 @@ function compactState(state: Readonly<Record<string, ObserverJson>>, maxStr: num
   return out;
 }
 
-/** 按本地语义决定是否附带桌面上下文，普通聊天零开销。 */
+function encodeParamToken(name: string, spec?: ObserverDesktopParamSpec): string {
+  if (!spec) return name;
+  let suffix = "";
+  if (spec.enum?.length) {
+    suffix = ":" + spec.enum.join("|");
+  } else if (spec.type === "boolean") {
+    suffix = ":bool";
+  } else if (spec.type === "number") {
+    suffix = ":num";
+  } else if (spec.type === "string[]") {
+    suffix = ":str[]";
+  }
+  return `${name}${suffix}${spec.required ? "!" : ""}`;
+}
+
+/** 将应用自描述动作编码为紧凑带类型 cap 串，新应用无需改动协议白名单。 */
+export function encodeActionCap(spec: ObserverDesktopActionSpec): string {
+  if (spec.contentRef) return `${spec.name}(content_ref!)`;
+  const names = new Set<string>([
+    ...Object.keys(spec.parameters ?? {}),
+    ...Object.keys(spec.paramSpecs ?? {}),
+  ]);
+  if (!names.size) return spec.name;
+  const tokens = Array.from(names).map((key) => encodeParamToken(key, spec.paramSpecs?.[key]));
+  return `${spec.name}(${tokens.join(",")})`;
+}
+
+/** 按本地语义和已注册应用关键词决定是否附带桌面上下文，普通聊天零开销。 */
 export function routeDesktopContext(
   text: string,
   desktop: ObserverDesktopInspection,
@@ -192,32 +216,30 @@ export function routeDesktopContext(
   if (options.followup) return true;
   const trimmed = text.trim();
   if (!trimmed) return false;
-  const directIntent = /桌面|窗口|分屏|并排|层叠|网格布局|壁纸|小组件|月历|日历|专注计时|番茄钟|倒计时|便签|便笺|桌面图标|快捷方式|紧凑\s*dock|隐藏\s*dock|桌面设置|偏好设置|最小化|最大化|还原窗口|关闭窗口|切换窗口|打开设置|编辑器|选区|\b(?:desktop|windows?|wallpaper|widgets?|calendar|focus\s*timer|sticky\s*note|dock|editor)\b/i.test(trimmed);
-  if (directIntent) return true;
+  const lower = trimmed.toLowerCase();
+  const windowIntent = /桌面|窗口|分屏|并排|层叠|网格布局|最小化|最大化|还原窗口|关闭窗口|切换窗口|打开设置|切换应用|\b(?:desktop|windows?)\b/i.test(trimmed);
+  if (windowIntent) return true;
+  if (desktop.appKeywords?.some((kw) => kw.length > 1 && lower.includes(kw.toLowerCase()))) {
+    return true;
+  }
   const namedApp = desktop.availableApps.some((app) =>
     (app.title.length > 1 && trimmed.includes(app.title))
-    || (app.appId.length > 1 && app.appId !== "subject" && trimmed.toLowerCase().includes(app.appId.toLowerCase())),
+    || (app.appId.length > 1 && app.appId !== "subject" && lower.includes(app.appId.toLowerCase())),
   );
-  if (namedApp && /打开|启动|切到|切换|关闭|最小化|最大化|聚焦|显示|隐藏|查看|新建|\b(?:open|launch|close|switch|focus|show|hide)\b/i.test(trimmed)) {
+  if (namedApp && /打开|启动|切到|切换|关闭|最小化|最大化|聚焦|显示|隐藏|查看|新建|操作|\b(?:open|launch|close|switch|focus|show|hide)\b/i.test(trimmed)) {
     return true;
   }
   return false;
 }
 
-/** 构造紧凑桌面实时状态与能力声明块，严控 UTF-8 字节预算。 */
+/** 构造紧凑桌面实时状态与自描述能力声明块，严控 UTF-8 字节预算。 */
 export function buildDesktopContextPreamble(
   inspection: ObserverDesktopInspection,
   maxBytes = 2800,
 ): string {
   const compactCaps: Record<string, string[]> = {};
   for (const [appId, specs] of Object.entries(inspection.capabilities)) {
-    compactCaps[appId] = specs.map((spec) => {
-      if (CONTENT_REF_ACTIONS.has(`${appId}.${spec.name}`)) {
-        return `${spec.name}(content_ref)`;
-      }
-      const keys = spec.parameters ? Object.keys(spec.parameters) : [];
-      return keys.length ? `${spec.name}(${keys.join(",")})` : spec.name;
-    });
+    compactCaps[appId] = specs.map(encodeActionCap);
   }
   const makeBlock = (strCap: number, includeStates: boolean) => {
     const states: Record<string, ObserverJson> = {};
@@ -228,7 +250,7 @@ export function buildDesktopContextPreamble(
     }
     const payload = {
       front: inspection.frontWindow?.appId ?? null,
-      apps: inspection.availableApps.map((a) => `${a.appId}${a.running ? "*" : ""}`),
+      apps: inspection.availableApps.map((a) => `${a.appId}(${a.title})${a.running ? "*" : ""}`),
       open_windows: inspection.windows.map((w) => ({
         app: w.appId,
         title: w.title,
@@ -240,7 +262,7 @@ export function buildDesktopContextPreamble(
       ...(includeStates ? { states } : {}),
       caps: compactCaps,
       client_tools: "v2",
-      fmt: '只调用 desktop_batch：{"summary":"简短中文摘要","steps":[{"target":"preferences","action":"set_wallpaper","args":{"wallpaper":"morning-at-sea"}}],"continue":false}。一次提交所有已确定步骤。写便签/编辑器正文放回复文本，args 仅传 {"content_ref":"reply"}。仅末步读取后还需分析时 continue=true。无此工具时将同格式 JSON 放文末 desktop-actions 围栏。',
+      fmt: '只调用 desktop_batch 工具提交步骤：{"summary":"简短中文摘要","steps":[{"target":"desktop","action":"open_app","args":{"app":"preferences"}}],"continue":false}。打开/关闭/排布应用一律用 target="desktop"；应用内操作用对应 caps 键名；标有 (content_ref!) 的写正文动作把正文放回复文本且 args 仅传 {"content_ref":"reply"}；可选参数不需要时直接省略勿传 null；仅末步读取后还需分析时设 continue=true。',
     };
     return `${DESKTOP_CONTEXT_BEGIN}\n${JSON.stringify(payload)}\n${DESKTOP_CONTEXT_END}`;
   };
@@ -256,6 +278,7 @@ export function parseTakeoverPlan(
   replyText: string,
   planKeyPrefix = "plan",
   capabilities: Readonly<Record<string, readonly ObserverDesktopActionSpec[]>> = {},
+  appTitles: Readonly<Record<string, string>> = {},
 ): ObserverParsedDesktopReply {
   const header = "[[OBSERVER_PLAN_V1]]";
   const native = replyText.startsWith(header);
@@ -303,7 +326,9 @@ export function parseTakeoverPlan(
     if (!isRecord(argsRaw) || !isObserverJson(argsRaw)) {
       return { prose, plan: null, parseError: `步骤 ${target}.${action} 的参数必须为合法 JSON 对象。` };
     }
-    const needsContentRef = CONTENT_REF_ACTIONS.has(`${target}.${action}`);
+    const spec = (capabilities[target] ?? []).find((item) => item.name === action);
+    const needsContentRef = spec?.contentRef === true
+      || (!spec && "content_ref" in argsRaw);
     if (needsContentRef && (native || argsRaw.content_ref === "reply")) {
       const content = native ? draft : prose;
       if (usedDraft || argsRaw.content_ref !== "reply" || Object.keys(argsRaw).length !== 1 || !content.trim()) {
@@ -325,7 +350,7 @@ export function parseTakeoverPlan(
   if (draft && !usedDraft) return invalid;
   const fallbackSummary = steps
     .slice(0, 2)
-    .map((s) => humanizeDesktopStep(s, capabilities).actionLabel)
+    .map((s) => humanizeDesktopStep(s, capabilities, appTitles).actionLabel)
     .join(" · ") + (steps.length > 2 ? ` 等 ${steps.length} 项操作` : "");
   const summary = typeof parsed.summary === "string" && parsed.summary.trim()
     ? parsed.summary.trim()
@@ -347,9 +372,10 @@ export function resolveStepRisk(
 export function humanizeDesktopStep(
   step: Pick<ObserverTakeoverStep, "target" | "action" | "reason">,
   capabilities: Readonly<Record<string, readonly ObserverDesktopActionSpec[]>> = {},
+  appTitles: Readonly<Record<string, string>> = {},
 ): { readonly appLabel: string; readonly actionLabel: string } {
-  const appLabel = APP_DISPLAY_NAMES[step.target] ?? step.target;
+  const appLabel = appTitles[step.target] ?? FALLBACK_APP_NAMES[step.target] ?? step.target;
   const spec = (capabilities[step.target] ?? []).find((item) => item.name === step.action);
-  const actionLabel = spec?.title ?? ACTION_DISPLAY_NAMES[step.action] ?? step.action;
+  const actionLabel = spec?.title ?? FALLBACK_ACTION_NAMES[step.action] ?? step.action;
   return { appLabel, actionLabel };
 }

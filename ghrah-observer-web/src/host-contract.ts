@@ -53,6 +53,14 @@ export interface ObserverOffer {
   appendQuote(text: string): boolean;
 }
 
+/** 单个动作参数的结构化类型约束，随应用自描述声明自动传递，无需在服务端硬编码。 */
+export interface ObserverDesktopParamSpec {
+  readonly type?: "string" | "boolean" | "number" | "string[]";
+  readonly required?: boolean;
+  readonly enum?: readonly string[];
+  readonly description?: string;
+}
+
 /** 应用声明的动作与风险提示。注册动作不等于用户授权执行。 */
 export interface ObserverDesktopActionSpec {
   readonly name: string;
@@ -60,6 +68,9 @@ export interface ObserverDesktopActionSpec {
   readonly description: string;
   readonly risk: "read" | "write" | "destructive";
   readonly parameters?: Readonly<Record<string, string>>;
+  readonly paramSpecs?: Readonly<Record<string, ObserverDesktopParamSpec>>;
+  /** 为 true 时，大段文本正文通过回复正文 + content_ref=reply 传输，避免 JSON 转义问题。 */
+  readonly contentRef?: boolean;
 }
 
 /** 应用执行后的回执，可附带撤销回调。 */
@@ -74,6 +85,8 @@ export interface ObserverDesktopActionResult {
 export interface ObserverDesktopAppControl {
   readonly appId: string;
   readonly title: string;
+  /** 可选业务触发关键词，辅助前端在普通聊天与桌面操作之间自动路由。 */
+  readonly keywords?: readonly string[];
   getState(): Readonly<Record<string, ObserverJson>>;
   readonly actions: readonly ObserverDesktopActionSpec[];
   invoke(
@@ -120,6 +133,8 @@ export interface ObserverDesktopInspection {
   readonly windows: readonly ObserverDesktopWindowOverview[];
   readonly appStates: Readonly<Record<string, Readonly<Record<string, ObserverJson>>>>;
   readonly capabilities: Readonly<Record<string, readonly ObserverDesktopActionSpec[]>>;
+  readonly appTitles?: Readonly<Record<string, string>>;
+  readonly appKeywords?: readonly string[];
 }
 
 export interface ObserverTakeoverStep {
