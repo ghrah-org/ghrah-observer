@@ -26,7 +26,7 @@ export function useWindowChrome() {
   const supported = host.__GHRAH_CHROME__ === 2 && typeof bridge?.invoke === "function"
     && window.top === window && location.pathname === "/desktop";
   const ready = ref(false), maximized = ref(false), integrated = ref(false);
-  let press: PointerEvent | undefined;
+  let press: MouseEvent | undefined;
   let timer = 0, mounted = false, token: string | undefined;
   async function send(action: Action) {
     if (!supported || !bridge || (action === "attach" ? !mounted : !token)) return;
@@ -121,19 +121,34 @@ export function useWindowChrome() {
         if (blank(e)) { e.preventDefault(); context(e); }
       },
       onPointerdown(e: PointerEvent) {
-        if (!e.isPrimary || e.button !== 0 || !blank(e)) return;
+        if (!e.isPrimary || !blank(e)) return;
+        // 顶栏空白处不能获得焦点。保留原编辑位置，供菜单取消时恢复。
+        if (e.button === 2) e.preventDefault();
+        if (e.button !== 0) return;
         press = e;
         (e.currentTarget as Element).setPointerCapture(e.pointerId);
       },
+      // Wayland 在移动窗口时会接管松键。WebKitGTK 可能只向下一次按下发送
+      // mousedown 和 pointermove，不能把悬停经过顶栏当成新的按下。
+      onMousedown(e: MouseEvent) {
+        if (!press && e.button === 0 && blank(e)) press = e;
+      },
+      onPointerleave() {
+        if (!(press instanceof PointerEvent)) press = undefined;
+      },
+      onPointerup() { press = undefined; },
+      onPointercancel() { press = undefined; },
       onPointermove(e: PointerEvent) {
-        if (press?.pointerId !== e.pointerId || !(e.buttons & 1)) return;
+        if (!press || !(e.buttons & 1)) return;
+        if (press instanceof PointerEvent ? press.pointerId !== e.pointerId : e.pointerType !== "mouse") return;
         if (Math.hypot(e.clientX - press.clientX, e.clientY - press.clientY) < 3) return;
         press = undefined;
-        (e.currentTarget as Element).releasePointerCapture(e.pointerId);
+        const bar = e.currentTarget as Element;
+        if (bar.hasPointerCapture(e.pointerId)) bar.releasePointerCapture(e.pointerId);
         void send("drag");
       },
       onLostpointercapture(e: PointerEvent) {
-        if (press?.pointerId === e.pointerId) press = undefined;
+        if (press instanceof PointerEvent && press.pointerId === e.pointerId) press = undefined;
       },
       onDblclick(e: MouseEvent) {
         if (e.button === 0 && blank(e)) void send("toggle");

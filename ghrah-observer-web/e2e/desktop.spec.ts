@@ -119,9 +119,10 @@ test("模块失败可重试，窗口可拖动和缩放，撤回后不得自动�
     await page.mouse.up();
     expect((await settings.boundingBox())!.x).toBeLessThan(before.x);
     const grip = settings.locator(".obs-grip");
+    const handle = (await grip.boundingBox())!;
     await grip.hover();
     await page.mouse.down();
-    await page.mouse.move(640, 630);
+    await page.mouse.move(handle.x + handle.width / 2 + 80, handle.y + handle.height / 2);
     await page.mouse.up();
     expect((await settings.boundingBox())!.width).toBeGreaterThan(before.width);
     await settings.getByRole("button", { name: "最大化" }).click();

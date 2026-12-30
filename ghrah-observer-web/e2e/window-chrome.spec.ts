@@ -111,3 +111,77 @@ test("从隐藏 Dock 的最大化应用打开开始菜单，旧关闭位置不�
   await expect(page.locator(".obs-window")).toHaveCount(0);
   expect(await actions(page)).toEqual(["attach", "integrate"]);
 });
+
+test("取消顶栏窗口菜单后回到便签原编辑位置", async ({ page, desktop }) => {
+  await native(page);
+  await page.goto(desktop);
+  await start(page).click();
+  await page.locator("#obs-launcher").getByRole("button", { name: "桌面设置", exact: true }).click();
+  await page.locator(".obs-window").getByRole("checkbox", { name: "便签" }).check();
+  await page.locator(".obs-title").getByRole("button", { name: "关闭窗口" }).click();
+  const note = page.locator(".obs-widgets textarea");
+  await note.fill("初稿");
+  await page.keyboard.press("ArrowLeft");
+  await page.mouse.click(450, 17, { button: "right" });
+  await expect(page.locator(".obs-context button").first()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(note).toBeFocused();
+  await page.keyboard.type("abc");
+  await expect(note).toHaveValue("初abc稿");
+});
+
+test("开始、Dock、桌面和顶栏右键菜单互斥，刷新键不会重建桌面", async ({ page, desktop }) => {
+  await native(page);
+  await page.goto(desktop);
+  await start(page).click();
+  await page.getByRole("button", { name: "更多操作" }).click();
+  const gui = page.locator("#obs-dock").getByRole("button", { name: "Gui" });
+  await gui.click({ button: "right" });
+  await expect(page.locator(".obs-popup")).toHaveCount(1);
+  await expect(page.getByRole("menu")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(gui).toBeFocused();
+  await page.mouse.click(900, 500, { button: "right" });
+  await expect(page.getByRole("menu")).toBeVisible();
+  await page.mouse.click(450, 17, { button: "right" });
+  await expect(page.locator(".obs-popup")).toHaveCount(1);
+  await expect(page.locator(".obs-context button").first()).toBeFocused();
+  await page.keyboard.press("F5");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".obs-popup")).toHaveCount(0);
+  await expect(start(page)).toBeFocused();
+  expect(await actions(page)).toEqual(["attach", "integrate"]);
+});
+
+test.describe("窄屏触控", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 660 } });
+  test("英文搜索无匹配时仍能访问更多操作和退出入口", async ({ page, desktop }) => {
+    await native(page);
+    await page.goto(desktop + "?lang=en");
+    await page.locator(".obs-start").tap();
+    await page.locator("#obs-launcher input").fill("xxyyzz");
+    await page.keyboard.press("Enter");
+    await page.getByRole("button", { name: "More", exact: true }).tap();
+    await expect(page.getByRole("button", { name: "Open in browser" })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "Exit desktop…" })).toBeInViewport({ ratio: 1 });
+    await page.getByRole("button", { name: "Minimize Jiuxia" }).tap();
+    await expect.poll(() => actions(page)).toEqual(["attach", "integrate", "minimize"]);
+  });
+});
+
+test("合成器接管松键后，下一次只有鼠标按下仍可拖动，经过顶栏不触发", async ({ page, desktop }) => {
+  await native(page);
+  await page.goto(desktop);
+  const bar = page.locator(".obs-bar[data-chrome]");
+  await bar.evaluate(node => {
+    const move = (clientX: number) => node.dispatchEvent(new PointerEvent("pointermove", {
+      pointerType: "mouse", pointerId: 1, buttons: 1, clientX, clientY: 16, bubbles: true,
+    }));
+    move(365);
+    node.dispatchEvent(new MouseEvent("mousedown", { buttons: 1, clientX: 370, clientY: 16 }));
+    move(371);
+    move(375);
+    move(380);
+  });
+  expect(await actions(page)).toEqual(["attach", "integrate", "drag"]);
+});

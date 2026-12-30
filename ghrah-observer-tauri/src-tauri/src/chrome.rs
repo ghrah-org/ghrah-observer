@@ -4,8 +4,10 @@ use crate::{Action, State, editor};
 use std::sync::{Arc, Mutex, mpsc};
 use tauri::{Manager, WebviewWindow};
 
-struct Borderless(bool);
 use uuid::Uuid;
+
+#[cfg(target_os = "linux")]
+struct Borderless(bool);
 
 #[derive(Clone, serde::Serialize)]
 pub struct Chrome {
@@ -51,25 +53,77 @@ pub fn prepare(window: &WebviewWindow, tx: mpsc::Sender<Action>) -> tauri::Resul
     })
 }
 
-fn decorate(window: &WebviewWindow, integrated: bool) -> tauri::Result<()> {
-    if !integrated {
-        let restored = window.set_decorations(true);
-        return restored.and(window.show_menu());
-    }
-    window.hide_menu()?;
-    if let Err(error) = window.set_decorations(false) {
-        let _ = window.show_menu();
-        return Err(error);
-    }
-    Ok(())
+// 装饰和菜单都由 GTK 管理。只在主线程操作，切换后回读，不能仅凭消息入队判定成功。
+#[cfg(target_os = "linux")]
+fn decorate(window: &WebviewWindow, visible: bool) -> bool {
+    use gtk::prelude::*;
+    let Ok(native) = window.gtk_window() else {
+        return false;
+    };
+    native.set_decorated(visible);
+    let menu = if visible {
+        window.show_menu()
+    } else {
+        window.hide_menu()
+    };
+    menu.is_ok()
+        && native.is_decorated() == visible
+        && window.is_menu_visible().ok() == Some(visible)
 }
 
-pub fn restore(window: &WebviewWindow) {
-    if cfg!(target_os = "linux")
-        && let Err(error) = decorate(window, false)
+// 当系统菜单不可用或恢复页本身崩溃时，保留独立于 WebKit 的原生入口。
+#[cfg(target_os = "linux")]
+fn recovery_bar(window: &WebviewWindow, needed: bool) {
+    use gtk::prelude::*;
+    let Ok(container) = window.default_vbox() else {
+        return;
+    };
+    let name = "ghrah-recovery";
+    if let Some(bar) = container
+        .children()
+        .into_iter()
+        .find(|w| w.widget_name() == name)
     {
-        eprintln!("恢复桌面系统装饰失败：{error}");
+        bar.set_visible(needed);
+        return;
     }
+    if !needed {
+        return;
+    }
+    let bar = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    bar.set_widget_name(name);
+    let retry = gtk::Button::with_label("连接本机实例");
+    let close = gtk::Button::with_label("退出桌面…");
+    let tx = window.state::<mpsc::Sender<Action>>().inner().clone();
+    retry.connect_clicked(move |_| {
+        let _ = tx.send(Action::Retry);
+    });
+    let host = window.clone();
+    close.connect_clicked(move |_| {
+        let _ = host.close();
+    });
+    bar.add(&gtk::Label::new(Some("桌面恢复")));
+    bar.add(&retry);
+    bar.add(&close);
+    container.pack_start(&bar, false, false, 0);
+    container.reorder_child(&bar, 0);
+    bar.show_all();
+}
+
+#[cfg(target_os = "linux")]
+pub fn recover(window: &WebviewWindow, page_failed: bool) {
+    let host = window.clone();
+    if let Err(error) = window.run_on_main_thread(move || {
+        let restored = decorate(&host, true);
+        recovery_bar(&host, page_failed || !restored);
+    }) {
+        eprintln!("无法调度桌面恢复：{error}");
+    }
+}
+
+pub fn restore(_window: &WebviewWindow) {
+    #[cfg(target_os = "linux")]
+    recover(_window, false);
 }
 
 #[cfg(target_os = "linux")]
@@ -132,12 +186,17 @@ pub fn desktop_window(
     chrome.maximized = window.is_maximized().map_err(|_| "window")?;
     match action.as_str() {
         "integrate" => {
+            #[cfg(target_os = "linux")]
             if !chrome.integrated
                 && window
                     .try_state::<Borderless>()
                     .is_some_and(|allowed| allowed.0)
             {
-                decorate(&window, true).map_err(|_| "window")?;
+                if !decorate(&window, false) {
+                    restore(&window);
+                    return Err("window");
+                }
+                recovery_bar(&window, false);
                 chrome.integrated = true;
                 state.lock().unwrap().chrome = Some(chrome.clone());
             }

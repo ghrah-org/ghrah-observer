@@ -32,7 +32,10 @@ export function useControls(actions: Actions, canHide: () => boolean, focusWindo
   function toggle(name: Panel, event: MouseEvent) {
     more.value = false;
     if (name === panel.value) return dismiss();
-    trigger = event.currentTarget as HTMLElement;
+    const active = document.activeElement;
+    trigger = name !== "context" ? event.currentTarget as HTMLElement
+      : active instanceof HTMLElement && active !== document.body && !active.closest(".obs-popup")
+        ? active : document.querySelector<HTMLElement>(".obs-start");
     panel.value = name;
     if (expanded()) launcher.focus();
     if (name === "context") {

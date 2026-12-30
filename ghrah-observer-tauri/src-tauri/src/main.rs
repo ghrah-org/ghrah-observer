@@ -254,12 +254,16 @@ fn monitor(
         }
         #[cfg(target_os = "linux")]
         if matches!(action, Action::RendererLost) {
+            let first_failure = state.lock().unwrap().active.is_some();
             *state.lock().unwrap() = State {
                 error: Some("桌面页面已停止，请重新连接。".into()),
                 ..State::default()
             };
-            chrome::restore(&window);
-            let _ = window.navigate(Url::parse(STARTUP).unwrap());
+            // 恢复页再次崩溃时停止自动导航，改用原生入口。
+            chrome::recover(&window, !first_failure);
+            if first_failure && window.navigate(Url::parse(STARTUP).unwrap()).is_err() {
+                chrome::recover(&window, true);
+            }
         }
         let previous = state.lock().unwrap().active.clone();
         let retry = matches!(action, Action::Retry);
@@ -316,7 +320,12 @@ fn monitor(
                     ..State::default()
                 };
                 let _ = window.set_title("ghrah · 连接失败");
-                let _ = window.navigate(Url::parse(STARTUP).unwrap());
+                chrome::restore(&window);
+                if let Err(error) = window.navigate(Url::parse(STARTUP).unwrap()) {
+                    eprintln!("无法打开桌面恢复页：{error}");
+                    #[cfg(target_os = "linux")]
+                    chrome::recover(&window, true);
+                }
             }
         }
         action = match rx.recv_timeout(Duration::from_secs(3)) {
@@ -389,6 +398,7 @@ fn main() -> tauri::Result<()> {
             let allowed = state.clone();
             let page = state.clone();
             let (tx, rx) = mpsc::channel();
+            app.manage(tx.clone());
             app.set_menu(menu)?;
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .visible(false).title(if welcome { "ghrah Desktop" } else { "ghrah · 正在连接" }).inner_size(1180.0, 800.0).min_inner_size(820.0, 540.0)
@@ -440,7 +450,6 @@ fn main() -> tauri::Result<()> {
                     }
                 })
                 .build()?;
-            app.manage(tx.clone());
             #[cfg(target_os = "linux")]
             chrome::prepare(&window, tx.clone())?;
             let events = window.clone();
