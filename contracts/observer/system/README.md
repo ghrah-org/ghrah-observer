@@ -4,8 +4,10 @@
 
 | 包 | 版本和修订 | 直接依赖 | 安装内容 |
 | --- | --- | --- | --- |
-| [ghrah-observer-backend](../../../ghrah-observer-backend/ghrah/recipe.toml) | 0.1.0-alpha.0 / 12 | ghrah-kernel 0.1.0-alpha.0，最低修订 4 | wheel 0.1.0a0、[服务声明](../../../ghrah-observer-backend/observer.toml) |
-| [ghrah-observer](../../../ghrah/observer-web.toml) | 0.3.0-alpha.0 / 25 | ghrah-observer-backend 0.1.0-alpha.0，最低修订 12 | `shell` 导出四个基础文件、六对壁纸与缩略图、清单及许可，`style` 导出 theme.css 和 tokens.json |
+| [ghrah-observer-backend](../../../ghrah-observer-backend/ghrah/recipe.toml) | 0.1.0-alpha.0 / 14 | ghrah-kernel 0.1.0-alpha.0，最低修订 4 | wheel 0.1.0a0、[服务声明](../../../ghrah-observer-backend/observer.toml) |
+| [ghrah-observer](../../../ghrah/observer-web.toml) | 0.3.0-alpha.0 / 26 | ghrah-observer-backend 0.1.0-alpha.0，最低修订 12 | `shell` 导出四个基础文件、六对壁纸与缩略图、清单及许可，`style` 导出 theme.css 和 tokens.json |
+
+后端修订 14 和壳修订 26 支持[应用随包声明桌面图标](../README.md#声明桌面应用图标)。启动器、Dock 和窗口按当前可见的发布显示图标。缺少图标或加载失败时显示应用名首字。壳仍可搭配后端修订 12、13，此时应用沿用首字显示。
 
 壳修订 25 在「桌面设置 → 桌面小组件」增加专注计时与便签，两者默认关闭。开启后优先沿桌面右侧排列。拖动标题移动，拖动底角缩放，也可聚焦后使用方向键。恢复位置让组件重新参与自动排列，恢复尺寸只改变大小。手动摆放的组件可以重叠，点击或聚焦可让它置于其他组件前方。
 

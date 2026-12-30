@@ -64,8 +64,8 @@ export function useControls(actions: Actions, canHide: () => boolean, focusWindo
   });
   return {
     move: visibility.move, leave: visibility.leave,
-    bar: (items: Entry[], title: string, online: boolean) =>
-      bar(items, title, online, panel.value === "tray", e => toggle("tray", e), dockButton()),
+    bar: (items: Entry[], active: Entry | undefined, online: boolean) =>
+      bar(items, active, online, panel.value === "tray", e => toggle("tray", e), dockButton()),
     launcher: (items: Entry[]) => panel.value === "launcher" ? launcher.render(items) : null,
     dock: (items: Entry[], front?: string) => dock(items.filter(launcher.pinned), actions, front,
       panel.value === "launcher", e => toggle("launcher", e), visibility.attrs()),

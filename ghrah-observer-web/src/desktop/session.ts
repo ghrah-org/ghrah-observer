@@ -12,7 +12,7 @@ interface Notice {
 
 /** 一个连接只接收本次会话的完整快照，不重放未确认命令。 */
 export function useSession(confirmRestart: () => boolean) {
-  const url = new URL("/observer/desktop/v1", location.href);
+  const url = new URL("/observer/desktop/v1?icons=1", location.href);
   url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
   const { api, status, report } = connection(url.href, connect, disconnect);
   const snapshot = shallowRef<DesktopSnapshot>();

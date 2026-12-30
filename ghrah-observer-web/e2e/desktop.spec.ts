@@ -542,7 +542,7 @@ test("协议错误中断待确认操作，确认重开不会重放命令", async
   await page.addInitScript(() => {
     const send = WebSocket.prototype.send;
     WebSocket.prototype.send = function (data) {
-      if (!this.url.endsWith("/observer/desktop/v1")) return send.call(this, data);
+      if (new URL(this.url).pathname !== "/observer/desktop/v1") return send.call(this, data);
       const count = Number(sessionStorage.getItem("commands")) + 1;
       sessionStorage.setItem("commands", String(count));
       send.call(this, count === 1 ? "{}" : data);

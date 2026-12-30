@@ -48,3 +48,13 @@ SPDX-License-Identifier = "Zlib"
 path = "ghrah-observer-tauri/third_party/libmanette/SDL_GameControllerDB.txt"
 SPDX-FileCopyrightText = "1997-2025 Sam Lantinga <slouken@libsdl.org>"
 SPDX-License-Identifier = "Zlib"
+
+# Fluent UI System Color Icons，来源和许可随包交付。
+[[annotations]]
+path = [
+    "ghrah-observer-web/src/desktop/icons/Fluent-MIT.txt",
+    "ghrah-observer-web/src/desktop/icons/settings.svg",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2020 Microsoft Corporation"
+SPDX-License-Identifier = "MIT"

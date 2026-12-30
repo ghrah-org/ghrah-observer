@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { shallowRef } from "vue";
+import { renderToString } from "vue/server-renderer";
+import { badge } from "../src/desktop/badge.ts";
+import { useEntries } from "../src/desktop/entries.ts";
 import { useLoans } from "../src/desktop/loans.ts";
 import { decodeTopology, type Operation } from "../src/desktop/topology.ts";
 
@@ -65,4 +68,13 @@ test("重复借入同一内容后旧回调失效，接收端撤回或替换不�
   links.offer(loan.surface, { ...target });
   assert.equal(fresh("已换接收端"), false);
   assert.deepEqual(received, ["首次", "当前选区"]);
+});
+
+test("归还标签显示内容所属应用的图标，标题由接收者独立提供", async () => {
+  const snapshot = shallowRef(decode({})!);
+  const links = useLoans({ snapshot, writable: shallowRef(true), send() {} });
+  const entries = useEntries(() => snapshot.value, () => undefined).value;
+  const toolbar = links.toolbar(snapshot.value.windows[1]!, entries);
+  const source = entries.find(item => item.node?.component === "subject")!;
+  assert.ok((await renderToString(toolbar)).includes(await renderToString(badge(source))));
 });

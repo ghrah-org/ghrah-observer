@@ -139,7 +139,7 @@ export const Desktop = defineComponent({
         onPointermoveCapture: controls.move, onPointerleave: controls.leave, onPointercancel: controls.leave,
       }, [
         settings.background.value,
-        controls.bar(list, active?.title ?? t.desktop, connected),
+        controls.bar(list, active, connected),
         h("div", { class: "obs-stage", ref: wm.stage }, [
           wm.preview.value && h("div", { class: "obs-snap-preview", "aria-hidden": true,
             style: geometry(wm.preview.value) }),
@@ -152,7 +152,7 @@ export const Desktop = defineComponent({
             application(byEntry.get(win.entry)!, win, wm, selected, session.send, session.writable.value,
               !win.single && session.snapshot.value?.hosts.includes(win.entry)
                 && (win.guest || session.snapshot.value.lenders.some(key => key !== win.entry))
-                ? loans.toolbar(win) : null, labels))),
+                ? loans.toolbar(win, list) : null, labels))),
           h(Fragment, list.flatMap(item => item.app?.contents.map(tab => {
             const parent = tab.source?.parent;
             const unavailable = !!tab.loan && !loans.recipient(tab.loan);

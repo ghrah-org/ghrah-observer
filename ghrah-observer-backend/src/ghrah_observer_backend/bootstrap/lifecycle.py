@@ -13,7 +13,7 @@ from ghrah_kernel.worker import connect_worker
 
 from ..desktop.applications import applications
 from ..desktop.modules import modules
-from ..linux.blender import programs
+from ..linux.blender import program_icons, programs
 from ..registry import Registry
 from ..routing.facades.registry import RegistryFacade
 from ..server import application
@@ -104,6 +104,7 @@ async def run() -> None:
             tabbed=tabs,
             lenders=lenders,
             programs=launchers,
+            program_icons=program_icons() if launchers else {},
             borrow_hosts=hosts,
             borrow_programs=frozenset(borrow_programs),
         )
