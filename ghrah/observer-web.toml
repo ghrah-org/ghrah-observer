@@ -1,6 +1,6 @@
 kind = "packaging"
 schema = 3
-targets = ["linux-x86_64"]
+targets = ["linux-x86_64", "windows-x86_64"]
 
 [sources.main]
 kind = "local"
@@ -24,7 +24,8 @@ argv = ["pnpm", "install", "--offline", "--frozen-lockfile", "--ignore-scripts"]
 phase = "build"
 needs = ["install"]
 cwd = "main/ghrah-observer-web"
-argv = ["pnpm", "run", "build"]
+# 在 Windows 上保留沙箱映射的工作目录，供 esbuild 解析相对路径。
+argv = ["node", "--run", "build"]
 
 [actions.theme]
 phase = "build"
