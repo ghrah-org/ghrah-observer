@@ -11,7 +11,9 @@ from ghrah_kernel.integration.identity import StaticIdentityConfig
 from ghrah_kernel.provider import Provider
 from ghrah_kernel.worker import connect_worker
 
+from ..auth import AuthStore
 from ..desktop.applications import applications
+from ..desktop.audit import TakeoverAuditStore
 from ..desktop.modules import modules
 from ..linux.blender import program_icons, programs
 from ..registry import Registry
@@ -97,16 +99,28 @@ async def run() -> None:
             not isinstance(key, str) or key not in launchers for key in borrow_programs
         ):
             raise ValueError("desktop_borrow_programs 必须为已配置的原生程序标题列表")
+        auth = None
+        if "auth_db_path" in config:
+            raw_auth = config["auth_db_path"]
+            if not isinstance(raw_auth, str) or not raw_auth.strip():
+                raise ValueError("auth_db_path 必须是非空路径")
+            auth_path = Path(raw_auth)
+            auth = AuthStore(auth_path)
+            audit_store = TakeoverAuditStore(auth_path.with_name("observer-takeover-audit.sqlite3"))
+        else:
+            audit_store = TakeoverAuditStore()
         app = application(
             registry,
             shell,
             theme_css,
+            auth=auth,
             tabbed=tabs,
             lenders=lenders,
             programs=launchers,
             program_icons=program_icons() if launchers else {},
             borrow_hosts=hosts,
             borrow_programs=frozenset(borrow_programs),
+            audit=audit_store,
         )
         runner = web.AppRunner(app, shutdown_timeout=0.25)
         await runner.setup()
@@ -136,4 +150,9 @@ async def run() -> None:
             try:
                 await runner.cleanup()
             finally:
-                await registry.targets.close()
+                try:
+                    await registry.targets.close()
+                finally:
+                    if auth is not None:
+                        auth.close()
+                    audit_store.close()

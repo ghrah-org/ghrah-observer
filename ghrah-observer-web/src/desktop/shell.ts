@@ -1,4 +1,7 @@
-import { computed, defineComponent, Fragment, h, reactive, Teleport, watch, type PropType } from "vue";
+import type { PropType } from "vue";
+import { computed, defineComponent, Fragment, h, onUnmounted, reactive, Teleport, watch } from "vue";
+import type { DesktopAuthController } from "../desktop-auth.ts";
+import { DesktopUserMenu } from "../desktop-bar.ts";
 import { createHost } from "../host.ts";
 import { useViews } from "../views.ts";
 import { useControls } from "./controls.ts";
@@ -11,9 +14,10 @@ import { directoryPicker, textFiles } from "./files.ts";
 import type { MountHost } from "../view-host.ts";
 import { useLoans } from "./loans.ts";
 import type { ObserverOffer } from "../host-contract.ts";
-import { activeNodes } from "./protocol.ts";
+import { activeNodes, preferences } from "./protocol.ts";
 import { waiting } from "./native.ts";
 import { useSession } from "./session.ts";
+import { useDesktopTakeover } from "./takeover.ts";
 import { geometry, useWindows } from "./windows.ts";
 import { useRecovery } from "./recovery.ts";
 import { useTabs } from "./tabs.ts";
@@ -33,9 +37,20 @@ function statusMessage(session: Session) {
   ]);
 }
 
-function useContent(session: Session, loans: ReturnType<typeof useLoans>, selected: Map<string, string>,
-  labels: Map<string, string>, recovery: ReturnType<typeof useRecovery>) {
-  const base = createHost(session.api);
+function useContent(
+  session: Session,
+  loans: ReturnType<typeof useLoans>,
+  takeover: ReturnType<typeof useDesktopTakeover>,
+  selected: Map<string, string>,
+  labels: Map<string, string>,
+  recovery: ReturnType<typeof useRecovery>,
+  auth?: DesktopAuthController,
+) {
+  const base = createHost(session.api, auth ? {
+    session: auth.session,
+    onUnauthorized: auth.onUnauthorized,
+    onLocked: auth.onLocked,
+  } : {});
   const views = useViews(base, t);
   watch(session.snapshot, snapshot => views.update(snapshot ? activeNodes(snapshot) : [], snapshot?.desktop,
     new Set(snapshot?.apps.flatMap(app => app.contents.map(content => content.id)))),
@@ -51,11 +66,15 @@ function useContent(session: Session, loans: ReturnType<typeof useLoans>, select
         win.tabs.some(tab => tab.id === props.contentId));
       const rootProps = recovery.props(props.contentId);
       const grant = session.snapshot.value!.applications.get(props.entry)!;
+      const initialNode = session.snapshot.value?.nodes.find(n => n.publication === props.entry);
+      const desktop = takeover.createBridge(props.entry, props.contentId, initialNode?.component === "subject");
       const pick = grant.directoryPicker && directoryPicker(window);
       const mayPick = () => session.writable.value &&
         session.snapshot.value?.applications.get(props.entry)?.directoryPicker;
       const host = Object.freeze<MountHost>({
-        ...base, contentId: props.contentId,
+        ...base,
+        desktop,
+        contentId: props.contentId,
         get borrowed() {
           return session.snapshot.value?.windows.some(win => win.guest?.surface === props.contentId);
         },
@@ -86,8 +105,14 @@ function useContent(session: Session, loans: ReturnType<typeof useLoans>, select
   });
 }
 
-function useDesktop(store: PreferenceStore) {
-  const session: Session = useSession(() => recovery.allow() && window.confirm(t.restart));
+function useDesktop(store: PreferenceStore, auth?: DesktopAuthController) {
+  const session: Session = useSession(
+    () => recovery.allow() && window.confirm(t.restart),
+    (code) => {
+      if (code === 4423) auth?.onLocked();
+      else if (code === 4401) auth?.onUnauthorized();
+    },
+  );
   const apps = computed(() => session.snapshot.value?.apps ?? []);
   const windows = computed(() => session.snapshot.value?.windows ?? []);
   const wm = useWindows(windows);
@@ -123,28 +148,53 @@ function useDesktop(store: PreferenceStore) {
     const front = wm.front.value && wm.lookup(wm.front.value);
     if (front) wm.focus(front);
   }, settings);
-  return { session, wm, entries, controls, selected, windows, settings, recovery };
+  return { session, wm, entries, controls, selected, windows, settings, recovery, open };
 }
 
 export const Desktop = defineComponent({
-  props: { preferences: { type: Object as PropType<PreferenceStore>, required: true } },
+  props: { auth: Object as PropType<DesktopAuthController>, preferences: { type: Object as PropType<PreferenceStore>, required: true } },
   setup(props) {
-    const { session, wm, entries, controls, selected, windows, settings, recovery } = useDesktop(props.preferences);
+    const auth = props.auth;
+    const { session, wm, entries, controls, selected, windows, settings, recovery, open } = useDesktop(props.preferences, auth);
     const loans = useLoans(session);
+    const takeover = useDesktopTakeover({
+      session, wm, entries, loans, selected,
+      openAssistant: () => {
+        const subject = entries.value.find(item => item.node?.component === "subject");
+        if (subject) open(subject);
+      },
+    });
+    const releases = settings.createControls().map(ctrl => takeover.registerControl(preferences, ctrl));
+    onUnmounted(() => {
+      takeover.stopTakeover();
+      for (const release of releases) release();
+    });
+    watch(() => session.status.value, status => {
+      if (status === "connected") void takeover.loadAudit();
+    }, { immediate: true });
     const labels = reactive(new Map<string, string>());
-    const Content = useContent(session, loans, selected, labels, recovery);
+    const Content = useContent(session, loans, takeover, selected, labels, recovery, auth);
     return () => {
       const list = entries.value;
       const byEntry = new Map(list.map(item => [item.key, item]));
       const active = list.find(item => item.frame && item.frame.id === wm.front.value);
       const connected = session.status.value === "connected";
+      const userMenu = auth?.enabled.value && auth.user.value
+        ? h(DesktopUserMenu, {
+          user: auth.user.value,
+          onLock: auth.lock,
+          onLogout: auth.logout,
+          onSaveProfile: auth.saveProfile,
+          onChangePassword: auth.changePassword,
+        })
+        : null;
       return h("main", {
         lang: language, class: ["obs-desktop", { compact: settings.compact.value, "auto-hide": settings.autoHide.value }],
         onContextmenu: controls.contextMenu,
         onPointermoveCapture: controls.move, onPointerleave: controls.leave, onPointercancel: controls.leave,
       }, [
         settings.background.value,
-        controls.bar(list, active, connected),
+        controls.bar(list, active, connected, userMenu),
         h("div", { class: "obs-stage", ref: wm.stage }, [
           wm.preview.value && h("div", { class: "obs-snap-preview", "aria-hidden": true,
             style: geometry(wm.preview.value) }),

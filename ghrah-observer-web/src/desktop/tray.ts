@@ -41,7 +41,7 @@ export function useTray(actions: Actions, dismiss: () => void) {
     ]);
   }
 
-  function bar(entries: Entry[], active: Entry | undefined, connected: boolean, expanded: boolean, toggle: (e: MouseEvent) => void, dockButton: VNode | null, start: VNode, attrs: object) {
+  function bar(entries: Entry[], active: Entry | undefined, connected: boolean, expanded: boolean, toggle: (e: MouseEvent) => void, dockButton: VNode | null, start: VNode, attrs: object, userMenu?: VNode | null) {
     const running = entries.filter(item => item.app);
     return h("header", { ...attrs, class: "obs-bar", "aria-label": language === "en" ? "Desktop bar" : "桌面系统栏" }, [
       start,
@@ -53,6 +53,7 @@ export function useTray(actions: Actions, dismiss: () => void) {
       [icon("tray"), String(running.length)]),
       h("time", clock.value.toLocaleString(language, { month: "short", day: "numeric",
         hour: "2-digit", minute: "2-digit", hour12: false })),
+      userMenu,
       expanded && tray(running),
     ]);
   }

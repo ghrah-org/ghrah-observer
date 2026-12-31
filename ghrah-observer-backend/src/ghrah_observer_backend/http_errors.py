@@ -9,7 +9,10 @@ INPUT_ERRORS = {
     "INVALID_ARGUMENT": 400,
     "INVALID_TOOL_NAME": 400,
     "INVALID_TOOL_SELECTION": 400,
+    "UNAUTHENTICATED": 401,
+    "INVALID_CREDENTIALS": 401,
     "ACCESS_DENIED": 403,
+    "SESSION_LOCKED": 423,
     "ABILITY_DENIED": 403,
     "WORKSPACE_PATH_PROTECTED": 403,
     "NOT_FOUND": 404,
@@ -71,9 +74,12 @@ INPUT_ERRORS = {
 }
 
 
-def error(code: str, status: int) -> web.Response:
+def error(code: str, status: int, *, message: str | None = None) -> web.Response:
     """在任何调用开始前拒绝 HTTP 请求。"""
-    return web.json_response({"error": code, "effect": "NOT_DISPATCHED"}, status=status)
+    payload: dict[str, object] = {"error": code, "effect": "NOT_DISPATCHED"}
+    if message is not None:
+        payload["message"] = message
+    return web.json_response(payload, status=status)
 
 
 def failure(exc: ForwardError) -> web.Response:

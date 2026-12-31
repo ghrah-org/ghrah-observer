@@ -121,9 +121,9 @@ export function useControls(actions: Actions, canHide: () => boolean, focusWindo
     menu: (items: Entry[], front?: string) =>
       renderMenu(menu(), items, front, actions, settings, launcher.pinAction, dismiss),
     move: visibility.move, leave: visibility.leave,
-    bar: (items: Entry[], active: Entry | undefined, online: boolean) =>
+    bar: (items: Entry[], active: Entry | undefined, online: boolean, userMenu?: import("vue").VNode | null) =>
       bar(items, active, online, panel.value === "tray", e => toggle("tray", e), dockButton(), startButton(),
-        chrome.attrs(e => toggle("context", e))),
+        chrome.attrs(e => toggle("context", e)), userMenu),
     borders: chrome.borders,
     topMenu: (items: Entry[]) => panel.value === "start" ? launcher.render(items, true, commands())
       : panel.value === "context" ? h("section", {

@@ -26,6 +26,36 @@ test("宿主发送 JSON 并保留服务返回的错误和效果证据", async (t
   ]);
 });
 
+test("401 UNAUTHENTICATED 触发未登录回调", async (t) => {
+  let unauthorized = 0;
+  const authedHost = createHost(
+    { url: "/observer/events", subscribe: () => () => {}, connect: () => {}, disconnect: () => {} },
+    { onUnauthorized: () => { unauthorized += 1; } },
+  );
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ error: "UNAUTHENTICATED", effect: "PROVIDER_REPORTED_NO_EFFECT" }, { status: 401 }),
+  );
+  await assert.rejects(authedHost.request("/api/subject/project/project-list", "POST", { body: {} }), {
+    code: "UNAUTHENTICATED",
+  });
+  assert.equal(unauthorized, 1);
+});
+
+test("423 SESSION_LOCKED 触发锁屏回调", async (t) => {
+  let locked = 0;
+  const lockedHost = createHost(
+    { url: "/observer/events", subscribe: () => () => {}, connect: () => {}, disconnect: () => {} },
+    { onLocked: () => { locked += 1; } },
+  );
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ error: "SESSION_LOCKED", effect: "PROVIDER_REPORTED_NO_EFFECT" }, { status: 423 }),
+  );
+  await assert.rejects(lockedHost.request("/api/subject/project/project-list", "POST", { body: {} }), {
+    code: "SESSION_LOCKED",
+  });
+  assert.equal(locked, 1);
+});
+
 const samples = JSON.parse(readFileSync(new URL("../../contracts/observer/gateway-errors.json", import.meta.url), "utf8"));
 const file = new File(["demo"], "demo.txt");
 

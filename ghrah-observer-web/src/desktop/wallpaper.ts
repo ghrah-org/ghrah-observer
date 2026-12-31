@@ -113,7 +113,12 @@ export function useWallpaper(prefs: PreferenceStore, connected: () => boolean) {
 
   // 等真实图片可用后再切换。慢请求的完成顺序不能改变用户最后一次选择。
   async function select(id: string, mode = gallery.value.fits[id] ?? "cover", photo?: Photo, remove?: string) {
-    if (saving.value || loading.value || !connected()) return;
+    if (saving.value || loading.value || !connected()) {
+      error.value = !connected() ? (en ? "Desktop disconnected." : "桌面连接已断开，请重新连接后重试。")
+        : loading.value ? (en ? "Wallpapers are still loading." : "壁纸正在初始化，请稍后重试。")
+        : (en ? "Another wallpaper change is in progress." : "正在切换壁纸，请稍候。");
+      return;
+    }
     const token = ++generation;
     error.value = "";
     let src: string;
@@ -124,14 +129,31 @@ export function useWallpaper(prefs: PreferenceStore, connected: () => boolean) {
       return;
     }
     if (token !== generation || !connected()) return;
-    const previous = gallery.value;
-    const next: Gallery = { version: previous.version + 1, current: id,
-      fits: { ...previous.fits, [id]: mode }, ids: previous.ids.filter(item => item !== remove) };
-    if (remove) delete next.fits[remove];
-    if (photo) next.ids.push(photo.id);
+    const makeNext = (base: Gallery): Gallery => {
+      const next: Gallery = { version: base.version + 1, current: id,
+        fits: { ...base.fits, [id]: mode }, ids: base.ids.filter(item => item !== remove) };
+      if (remove) delete next.fits[remove];
+      if (photo) next.ids.push(photo.id);
+      return next;
+    };
+    let next = makeNext(gallery.value);
     saving.value = true;
     try {
-      if (!volatile.value) await storage.save({ next, photo, remove });
+      if (!volatile.value) {
+        try {
+          await storage.save({ next, photo, remove });
+        } catch (err) {
+          // 另一标签页更新了图库版本时，重读最新修订后重试一次，避免偶发版本冲突。
+          if (err instanceof Error && err.message === "stale" && token === generation) {
+            const latest = await loadIndex();
+            if (token !== generation) return;
+            next = makeNext(latest);
+            await storage.save({ next, photo, remove });
+          } else {
+            throw err;
+          }
+        }
+      }
       if (token !== generation) return;
       gallery.value = next;
       apply(id, src, mode);
@@ -254,5 +276,9 @@ export function useWallpaper(prefs: PreferenceStore, connected: () => boolean) {
       upload.value && dialog(upload.value),
     ]);
   }
-  return { background, render };
+  const catalog = [
+    ...works.map(work => ({ id: work.id, title: work.title, zh: work.zh })),
+    ...scenes.map(id => ({ id, title: id, zh: t[id] })),
+  ];
+  return { background, render, active, fit, select, catalog, error };
 }
