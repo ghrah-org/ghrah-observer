@@ -3,6 +3,7 @@
 mod chrome;
 mod connection;
 mod editor;
+mod exit_gate;
 mod platform;
 mod preferences;
 mod wallpaper;
@@ -217,7 +218,7 @@ impl Source {
 struct State {
     active: Option<Connection>,
     error: Option<String>,
-    chrome_attached: bool,
+    chrome: Option<chrome::Chrome>,
     documents: editor::Documents,
 }
 
@@ -229,6 +230,9 @@ enum Action {
     Retry,
     Check,
     Browser,
+    Close,
+    #[cfg(target_os = "linux")]
+    RendererLost,
     Exit,
 }
 
@@ -248,15 +252,55 @@ fn monitor(
         if matches!(action, Action::Exit) {
             return;
         }
+        #[cfg(target_os = "linux")]
+        if matches!(action, Action::RendererLost) {
+            let first_failure = state.lock().unwrap().active.is_some();
+            *state.lock().unwrap() = State {
+                error: Some("桌面页面已停止，请重新连接。".into()),
+                ..State::default()
+            };
+            // 恢复页再次崩溃时停止自动导航，改用原生入口。
+            chrome::recover(&window, !first_failure);
+            if first_failure && window.navigate(Url::parse(STARTUP).unwrap()).is_err() {
+                chrome::recover(&window, true);
+            }
+        }
         let previous = state.lock().unwrap().active.clone();
         let retry = matches!(action, Action::Retry);
+        if matches!(action, Action::Close) {
+            if exit_gate::confirm(&window) {
+                if previous.is_some()
+                    && let Err(message) = exit_gate::prepare(&window)
+                {
+                    exit_gate::cancel(&window, message);
+                } else if window.destroy().is_ok() {
+                    return;
+                } else {
+                    exit_gate::cancel(&window, "关闭失败，请重试。");
+                }
+            }
+            window.state::<exit_gate::Gate>().reset();
+            action = Action::Check;
+            continue;
+        }
+        if retry
+            && previous.is_some()
+            && let Err(message) = exit_gate::prepare(&window)
+        {
+            exit_gate::cancel(&window, message);
+            action = Action::Check;
+            continue;
+        }
         if retry || previous.is_some() {
             let result = source.query(retry).and_then(|current| {
                 if !retry && previous.as_ref() != Some(&current) {
                     return Err("实例、安装代或 Observer 已变更，请确认后重新连接".into());
                 }
                 if matches!(action, Action::Browser) {
-                    platform::browser(&current.desktop)?;
+                    if let Err(error) = platform::browser(&current.desktop) {
+                        eprintln!("{error}");
+                        exit_gate::cancel(&window, "无法打开浏览器，请检查默认浏览器设置。");
+                    }
                 } else if retry {
                     let url = current.desktop.clone();
                     editor::authorize(&window, &url)?;
@@ -276,7 +320,12 @@ fn monitor(
                     ..State::default()
                 };
                 let _ = window.set_title("ghrah · 连接失败");
-                let _ = window.navigate(Url::parse(STARTUP).unwrap());
+                chrome::restore(&window);
+                if let Err(error) = window.navigate(Url::parse(STARTUP).unwrap()) {
+                    eprintln!("无法打开桌面恢复页：{error}");
+                    #[cfg(target_os = "linux")]
+                    chrome::recover(&window, true);
+                }
             }
         }
         action = match rx.recv_timeout(Duration::from_secs(3)) {
@@ -317,8 +366,14 @@ fn main() -> tauri::Result<()> {
             std::process::exit(2)
         })
     });
+    let context = tauri::generate_context!();
+    // GTK 在未注册 GApplication ID 时用程序名设置 Wayland app_id。
+    #[cfg(target_os = "linux")]
+    gtk::glib::set_prgname(Some(context.config().identifier.as_str()));
     tauri::Builder::default()
+        .manage(exit_gate::Gate::default())
         .invoke_handler(tauri::generate_handler![
+            exit_gate::desktop_exit_vote,
             editor::pick_directory,
             chrome::desktop_window,
             preferences::desktop_preferences,
@@ -347,9 +402,10 @@ fn main() -> tauri::Result<()> {
             let allowed = state.clone();
             let page = state.clone();
             let (tx, rx) = mpsc::channel();
+            app.manage(tx.clone());
             app.set_menu(menu)?;
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                .visible(!smoke && !verify).title(if welcome { "ghrah Desktop" } else { "ghrah · 正在连接" }).inner_size(1180.0, 800.0).min_inner_size(820.0, 540.0)
+                .visible(false).title(if welcome { "ghrah Desktop" } else { "ghrah · 正在连接" }).inner_size(1180.0, 800.0).min_inner_size(820.0, 540.0)
                 .initialization_script(chrome::initialization())
                 .initialization_script("window.__GHRAH_DESKTOP_PREFS__ = 1;")
                 .initialization_script("window.__GHRAH_WIDGETS__ = 1;")
@@ -362,7 +418,7 @@ fn main() -> tauri::Result<()> {
                     let mut state = allowed.lock().unwrap();
                     let accepted = state.active.as_ref().map_or_else(|| startup(url), |c| c.allows(url));
                     if accepted {
-                        state.chrome_attached = false;
+                        state.chrome = None;
                         state.documents = editor::Documents::default();
                     }
                     accepted
@@ -398,6 +454,8 @@ fn main() -> tauri::Result<()> {
                     }
                 })
                 .build()?;
+            #[cfg(target_os = "linux")]
+            chrome::prepare(&window, tx.clone())?;
             let events = window.clone();
             let menu_tx = tx.clone();
             app.on_menu_event(move |_, event| match event.id().as_ref() {
@@ -406,11 +464,17 @@ fn main() -> tauri::Result<()> {
                 "browser" => { let _ = menu_tx.send(Action::Browser); }
                 _ => {}
             });
+            let events_for_gate = app.handle().clone();
             window.on_window_event(move |event| match event {
                 WindowEvent::Focused(true) if !verify => { let _ = tx.send(Action::Check); }
+                WindowEvent::CloseRequested { api, .. } if !verify && !smoke => {
+                    api.prevent_close();
+                    events_for_gate.state::<exit_gate::Gate>().request(&tx);
+                }
                 WindowEvent::Destroyed => { let _ = tx.send(Action::Exit); }
                 _ => {}
             });
+            if !smoke && !verify { window.show()?; }
             if let Some(source) = source {
                 thread::spawn(move || monitor(window, source, state, welcome, rx));
             }
@@ -423,7 +487,16 @@ fn main() -> tauri::Result<()> {
             }
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .build(context)?
+        .run(move |app, event| {
+            if let tauri::RunEvent::ExitRequested { api, code: None, .. } = event
+                && !smoke && !verify && app.get_webview_window("main").is_some()
+            {
+                api.prevent_exit();
+                app.state::<exit_gate::Gate>().request(&app.state::<mpsc::Sender<Action>>());
+            }
+        });
+    Ok(())
 }
 
 #[cfg(test)]

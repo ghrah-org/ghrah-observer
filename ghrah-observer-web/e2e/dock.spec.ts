@@ -125,3 +125,43 @@ test.describe("窄屏触控", () => {
     expect(await page.locator(".obs-window").boundingBox()).toEqual({ x: 0, y: 36, width: 390, height: 808 });
   });
 });
+
+test("快捷方式、启动器、Dock、窗口、顶栏和托盘共享图标并保留按钮名称", async ({ page, desktop }) => {
+  await page.goto(desktop);
+  const dock = page.locator("#obs-dock");
+  const button = { name: "桌面设置", exact: true };
+  const tile = dock.getByRole("button", button).locator(".obs-badge");
+  const art = await tile.evaluate(el => getComputedStyle(el).backgroundImage);
+  expect(art).toContain("data:image/svg+xml");
+  const grid = dock.getByRole("button", { name: "程序启动器" }).locator(".obs-badge");
+  await expect(grid).toHaveCSS("background-image", /data:image\/svg\+xml/);
+  await expect(grid).not.toHaveCSS("background-image", art);
+  const image = dock.getByRole("button", { name: "Gui" }).locator(".obs-badge img");
+  await expect(image).toHaveAttribute("src", /^\/observer\/desktop\/icons\/[a-f0-9]{32}$/);
+  await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
+  await dock.getByRole("button", { name: "程序启动器" }).click();
+  for (const selector of [".obs-shortcuts", "#obs-launcher"]) {
+    const badge = page.locator(selector).getByRole("button", button).locator(".obs-badge");
+    await expect(badge).toHaveCSS("background-image", art);
+  }
+  await page.locator("#obs-launcher").getByRole("button", button).click();
+  await expect(page.locator(".obs-title")).toBeVisible();
+  await page.getByRole("button", { name: "应用程序托盘" }).click();
+  for (const [selector, size] of [[".obs-title", 21], [".obs-current", 19], ["#obs-tray", 34]] as const) {
+    const badge = page.locator(selector + " .obs-badge");
+    await expect(badge).toHaveCSS("width", size + "px");
+    await expect(badge).toHaveCSS("background-image", art);
+  }
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "最小化" }).click();
+  await expect(page.locator(".obs-current .obs-badge")).toHaveCount(0);
+});
+
+test("包内图标加载失败时回退首字，保留启动入口", async ({ page, desktop }) => {
+  await page.route("**/observer/desktop/icons/*", route => route.fulfill({ status: 404 }));
+  await page.goto(desktop);
+  const button = page.locator("#obs-dock").getByRole("button", { name: "Gui" });
+  await expect(button.locator(".obs-badge")).toHaveText("G");
+  await expect(button).toBeEnabled();
+  await expect(page.locator(".obs-shortcuts img")).toHaveCount(0);
+});

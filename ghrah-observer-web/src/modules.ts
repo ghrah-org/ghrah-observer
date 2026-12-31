@@ -13,6 +13,7 @@ function isComponent(value: unknown): value is Component {
 export function moduleCache(load = (url: string): Promise<{ default?: unknown }> => import(url)) {
   const modules = shallowReactive(new Map<string, ModuleState>());
   let attempt = 0;
+  let allowed = new Set<string>();
 
   async function start(url: string, retry = false) {
     const loading: ModuleState = { status: "loading" };
@@ -29,11 +30,16 @@ export function moduleCache(load = (url: string): Promise<{ default?: unknown }>
     if (modules.get(url) === loading) modules.set(url, state);
   }
 
-  function retain(urls: Iterable<string>, renewed: ReadonlySet<string> = new Set()) {
+  function retain(urls: Iterable<string>, renewed: ReadonlySet<string> = new Set(), deferred: ReadonlySet<string> = new Set()) {
     const active = new Set(urls);
+    allowed = active;
     for (const url of modules.keys()) if (!active.has(url)) modules.delete(url);
     for (const url of active) {
       const current = modules.get(url);
+      if (deferred.has(url) && (!current || renewed.has(url))) {
+        if (current && current.status !== "loaded") modules.delete(url);
+        continue;
+      }
       if (!current) void start(url);
       else if (renewed.has(url) && current.status !== "loaded") void start(url, true);
     }
@@ -41,5 +47,9 @@ export function moduleCache(load = (url: string): Promise<{ default?: unknown }>
   function retry(url: string) {
     if (modules.get(url)?.status === "error") void start(url, true);
   }
-  return { retain, retry, get: (url: string) => modules.get(url) };
+  function get(url: string) {
+    if (allowed.has(url) && !modules.has(url)) void start(url);
+    return modules.get(url);
+  }
+  return { retain, retry, get };
 }

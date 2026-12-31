@@ -22,6 +22,7 @@ from .catalog import Program
 from .desktop.adapter import Adapters
 from .desktop.audit import TakeoverAuditStore, register_takeover_audit_routes
 from .desktop.display import Displays
+from .desktop.icons import DesktopIcons
 from .desktop.sessions import DesktopSessionHub, register_desktop_session_routes
 from .desktop.socket import serve_desktop
 from .entity.context import RegistryError
@@ -328,6 +329,7 @@ def application(
     adapters: Adapters | None = None,
     programs: Adapters | None = None,
     audit: TakeoverAuditStore | None = None,
+    program_icons: dict[str, bytes] | None = None,
     borrow_hosts: frozenset[str] = frozenset(),
     borrow_programs: frozenset[str] = frozenset(),
 ) -> web.Application:
@@ -376,11 +378,35 @@ def application(
         program = Program(uuid4().hex, title)
         launchers.append(program)
         bindings[program.publication] = adapter
+    icons = DesktopIcons(
+        registry,
+        {
+            p.publication: program_icons[p.title]
+            for p in launchers
+            if program_icons and p.title in program_icons
+        },
+    )
+
+    async def icon(request: web.Request) -> web.Response:
+        image = icons.visible().get(request.match_info["publication"])
+        if image is None:
+            raise web.HTTPNotFound()
+        return web.Response(
+            body=image,
+            content_type="image/svg+xml",
+            headers={
+                "Content-Security-Policy": "default-src 'none'; sandbox",
+                "X-Content-Type-Options": "nosniff",
+                "Cross-Origin-Resource-Policy": "same-origin",
+                "Cache-Control": "private, no-cache",
+            },
+        )
 
     register_auth_routes(app, auth)
     register_takeover_audit_routes(app, auth, audit or TakeoverAuditStore())
     register_desktop_session_routes(app, auth, session_hub)
     pick_lock = asyncio.Lock()
+    app.router.add_get("/observer/desktop/icons/{publication}", icon)
     app.router.add_get("/observer/desktop/host-locations", partial(_host_locations, auth))
     app.router.add_post("/observer/desktop/pick-folder", partial(_pick_folder, auth, pick_lock))
     app.router.add_get("/observer/desktop/browse-folders", partial(_browse_folders, auth))
@@ -394,6 +420,7 @@ def application(
             tabbed=tabbed,
             adapters=bindings,
             programs=tuple(launchers),
+            icons=icons,
             displays=displays,
             auth=auth,
             hub=session_hub,

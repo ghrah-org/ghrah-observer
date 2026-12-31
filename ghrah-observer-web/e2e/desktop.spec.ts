@@ -119,9 +119,10 @@ test("模块失败可重试，窗口可拖动和缩放，撤回后不得自动�
     await page.mouse.up();
     expect((await settings.boundingBox())!.x).toBeLessThan(before.x);
     const grip = settings.locator(".obs-grip");
+    const handle = (await grip.boundingBox())!;
     await grip.hover();
     await page.mouse.down();
-    await page.mouse.move(640, 630);
+    await page.mouse.move(handle.x + handle.width / 2 + 80, handle.y + handle.height / 2);
     await page.mouse.up();
     expect((await settings.boundingBox())!.width).toBeGreaterThan(before.width);
     await settings.getByRole("button", { name: "最大化" }).click();
@@ -478,8 +479,21 @@ test("编辑器借还真实 Room，关来源窗后继续输入并按原内容恢
     await expect(guest).toBeVisible();
     const tray = page.getByRole("button", { name: "应用程序托盘" });
     await tray.click();
+    const quitEditor = page.getByRole("button", { name: "退出 文本编辑器" });
+    const blocked = page.waitForEvent("dialog");
+    const attempt = quitEditor.click();
+    const warning = await blocked;
+    await warning.accept();
+    await attempt;
+    expect(warning.type()).toBe("alert");
+    expect(warning.message()).toContain("未保存");
+    await expect(text).toHaveValue("前缀示例代码\n第二行后缀");
+    await expect(guest.getByLabel("消息", { exact: true })).toHaveValue("关窗后续写");
+    await tray.click();
+    await text.fill("");
+    await tray.click();
     page.once("dialog", dialog => dialog.accept());
-    await page.getByRole("button", { name: "退出 文本编辑器" }).click();
+    await quitEditor.click();
     await expect(editor).toHaveCount(0);
     await expect(source.getByLabel("消息", { exact: true })).toHaveValue("关窗后续写");
     await revealDock(page);
@@ -542,7 +556,7 @@ test("协议错误中断待确认操作，确认重开不会重放命令", async
   await page.addInitScript(() => {
     const send = WebSocket.prototype.send;
     WebSocket.prototype.send = function (data) {
-      if (!this.url.endsWith("/observer/desktop/v1")) return send.call(this, data);
+      if (new URL(this.url).pathname !== "/observer/desktop/v1") return send.call(this, data);
       const count = Number(sessionStorage.getItem("commands")) + 1;
       sessionStorage.setItem("commands", String(count));
       send.call(this, count === 1 ? "{}" : data);

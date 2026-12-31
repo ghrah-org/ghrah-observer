@@ -80,7 +80,13 @@ def _bootstrap(root: Path, tools: Path, uv: Path) -> None:
     if _digest(requirements) != receipt["requirements_sha256"]:
         raise ValueError("工具链依赖锁与回执不符")
     wheels = []
-    for item in (receipt, receipt["mei"]):
+    items = [receipt, receipt["mei"]]
+    if "ability_format" in receipt:
+        author = receipt["ability_format"]
+        if author["wheel"] != f"ghrah_ability_format-{author['version']}-py3-none-any.whl":
+            raise ValueError("作者规则版本或文件名不符")
+        items.append(author)
+    for item in items:
         name = item["wheel"]
         wheel = tools / name
         if (

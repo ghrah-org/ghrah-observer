@@ -15,7 +15,7 @@ export function useSession(
   confirmRestart: () => boolean,
   onClosed?: (code: number) => void,
 ) {
-  const url = new URL("/observer/desktop/v1", location.href);
+  const url = new URL("/observer/desktop/v1?icons=1", location.href);
   url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
   const { api, status, report } = connection(url.href, connect, disconnect);
   const snapshot = shallowRef<DesktopSnapshot>();

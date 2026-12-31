@@ -7,6 +7,7 @@ import type { DesktopSnapshot, Instance } from "./topology.ts";
 export interface Entry {
   readonly key: string;
   readonly title: string;
+  readonly icon?: boolean;
   readonly node?: PublishedNode;
   readonly app?: Instance;
   readonly frames?: readonly Frame[];
@@ -41,7 +42,7 @@ export function useEntries(current: () => DesktopSnapshot | undefined, lookup: (
       const app = apps.get(item.key);
       const frames = app?.windows.map(w => lookup(w.id)).filter((f): f is Frame => !!f) ?? [];
       const frame = [...frames].sort((a, b) => Number(a.minimized) - Number(b.minimized) || b.z - a.z)[0];
-      return { ...item, app, frame, frames };
+      return { ...item, icon: snapshot?.icons.has(item.key), app, frame, frames };
     });
   });
 }

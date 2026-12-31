@@ -19,6 +19,7 @@ import { waiting } from "./native.ts";
 import { useSession } from "./session.ts";
 import { useDesktopTakeover } from "./takeover.ts";
 import { geometry, useWindows } from "./windows.ts";
+import { useRecovery } from "./recovery.ts";
 import { useTabs } from "./tabs.ts";
 
 type Session = ReturnType<typeof useSession>;
@@ -42,6 +43,7 @@ function useContent(
   takeover: ReturnType<typeof useDesktopTakeover>,
   selected: Map<string, string>,
   labels: Map<string, string>,
+  recovery: ReturnType<typeof useRecovery>,
   auth?: DesktopAuthController,
 ) {
   const base = createHost(session.api, auth ? {
@@ -62,6 +64,7 @@ function useContent(
     setup(props) {
       const containingWindow = () => session.snapshot.value?.windows.find(win =>
         win.tabs.some(tab => tab.id === props.contentId));
+      const rootProps = recovery.props(props.contentId);
       const grant = session.snapshot.value!.applications.get(props.entry)!;
       const initialNode = session.snapshot.value?.nodes.find(n => n.publication === props.entry);
       const desktop = takeover.createBridge(props.entry, props.contentId, initialNode?.component === "subject");
@@ -96,15 +99,15 @@ function useContent(
       });
       return () => {
         const node = session.snapshot.value?.nodes.find(n => n.publication === props.entry);
-        return node ? views.render(node, undefined, host) : null;
+        return node ? views.render(node, undefined, host, rootProps) : null;
       };
     },
   });
 }
 
 function useDesktop(store: PreferenceStore, auth?: DesktopAuthController) {
-  const session = useSession(
-    () => window.confirm(t.restart),
+  const session: Session = useSession(
+    () => recovery.allow() && window.confirm(t.restart),
     (code) => {
       if (code === 4423) auth?.onLocked();
       else if (code === 4401) auth?.onUnauthorized();
@@ -113,6 +116,7 @@ function useDesktop(store: PreferenceStore, auth?: DesktopAuthController) {
   const apps = computed(() => session.snapshot.value?.apps ?? []);
   const windows = computed(() => session.snapshot.value?.windows ?? []);
   const wm = useWindows(windows);
+  const recovery = useRecovery(session, wm);
   const selected = useTabs(apps);
   const entries = useEntries(() => session.snapshot.value, wm.lookup);
   function open(item: Entry) {
@@ -134,6 +138,7 @@ function useDesktop(store: PreferenceStore, auth?: DesktopAuthController) {
     },
     exit(item) {
       if (!item.app || !session.writable.value) return;
+      if (!recovery.allow(item.app.contents.map(tab => tab.id))) return;
       const confirmation = !item.app.native ? t.confirmExit : item.node ? t.requestExit : t.discard;
       if (window.confirm(confirmation(item.title))) {
         session.send({ action: "exit", target: item.app.id });
@@ -143,14 +148,14 @@ function useDesktop(store: PreferenceStore, auth?: DesktopAuthController) {
     const front = wm.front.value && wm.lookup(wm.front.value);
     if (front) wm.focus(front);
   }, settings);
-  return { session, wm, entries, controls, selected, windows, settings, open };
+  return { session, wm, entries, controls, selected, windows, settings, recovery, open };
 }
 
 export const Desktop = defineComponent({
   props: { auth: Object as PropType<DesktopAuthController>, preferences: { type: Object as PropType<PreferenceStore>, required: true } },
   setup(props) {
     const auth = props.auth;
-    const { session, wm, entries, controls, selected, windows, settings, open } = useDesktop(props.preferences, auth);
+    const { session, wm, entries, controls, selected, windows, settings, recovery, open } = useDesktop(props.preferences, auth);
     const loans = useLoans(session);
     const takeover = useDesktopTakeover({
       session, wm, entries, loans, selected,
@@ -168,7 +173,7 @@ export const Desktop = defineComponent({
       if (status === "connected") void takeover.loadAudit();
     }, { immediate: true });
     const labels = reactive(new Map<string, string>());
-    const Content = useContent(session, loans, takeover, selected, labels, auth);
+    const Content = useContent(session, loans, takeover, selected, labels, recovery, auth);
     return () => {
       const list = entries.value;
       const byEntry = new Map(list.map(item => [item.key, item]));
@@ -185,10 +190,11 @@ export const Desktop = defineComponent({
         : null;
       return h("main", {
         lang: language, class: ["obs-desktop", { compact: settings.compact.value, "auto-hide": settings.autoHide.value }],
+        onContextmenu: controls.contextMenu,
         onPointermoveCapture: controls.move, onPointerleave: controls.leave, onPointercancel: controls.leave,
       }, [
         settings.background.value,
-        controls.bar(list, active?.title ?? t.desktop, connected, userMenu),
+        controls.bar(list, active, connected, userMenu),
         h("div", { class: "obs-stage", ref: wm.stage }, [
           wm.preview.value && h("div", { class: "obs-snap-preview", "aria-hidden": true,
             style: geometry(wm.preview.value) }),
@@ -201,7 +207,7 @@ export const Desktop = defineComponent({
             application(byEntry.get(win.entry)!, win, wm, selected, session.send, session.writable.value,
               !win.single && session.snapshot.value?.hosts.includes(win.entry)
                 && (win.guest || session.snapshot.value.lenders.some(key => key !== win.entry))
-                ? loans.toolbar(win) : null, labels))),
+                ? loans.toolbar(win, list) : null, labels))),
           h(Fragment, list.flatMap(item => item.app?.contents.map(tab => {
             const parent = tab.source?.parent;
             const unavailable = !!tab.loan && !loans.recipient(tab.loan);
@@ -220,7 +226,9 @@ export const Desktop = defineComponent({
         h("div", { class: "obs-shelf", ref: settings.widgetArea.shelf }, [
           controls.dock(list, wm.front.value), controls.launcher(list),
         ]),
-        statusMessage(session),
+        controls.menu(list, wm.front.value),
+        statusMessage(session) ?? recovery.notice(),
+        controls.topMenu(list), controls.borders(),
       ]);
     };
   },

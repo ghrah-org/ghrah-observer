@@ -33,6 +33,7 @@ class _FakeTargets:
 
 class _FakeRegistry:
     def __init__(self, snapshots: list[dict]) -> None:
+        self.assets: dict[str, object] = {}
         self.targets = _FakeTargets(snapshots)
         self._pub = SimpleNamespace(
             publication_id="pub-1",

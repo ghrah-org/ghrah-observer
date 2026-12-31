@@ -125,10 +125,15 @@ def test_base_recompiles_replaced_tools_before_inventory(tmp_path, system, monke
     tools.mkdir()
     for name in ("mei", "ghrah_toolchain"):
         (tools / f"{name}-1-py3-none-any.whl").touch()
+    author = tools / "ghrah_ability_format-1-py3-none-any.whl"
+    author.write_bytes(b"rules")
+    record = {"version": "1", "wheel": author.name, "wheel_sha256": payload.sha(author)}
+    (tools / "toolchain.json").write_text(json.dumps({"ability_format": record}))
     run = subprocess.run
 
     def install_or_compile(cmd, **kwargs):
         if cmd[0] == "uv":
+            assert author in cmd
             target = cmd[cmd.index("--target") + 1]
             (target / "tool.py").write_bytes(b"tool = 2")
             return
@@ -137,6 +142,12 @@ def test_base_recompiles_replaced_tools_before_inventory(tmp_path, system, monke
     monkeypatch.setattr(subprocess, "run", install_or_compile)
     out = tmp_path / "out"
     payload.export(out, system, "base", source, tools)
+    assert json.loads((out / "part.json").read_bytes())["identity"]["ghrah_ability_format"][
+        "sha256"
+    ] == payload.sha(author)
+    author.write_bytes(b"changed")
+    with pytest.raises(ValueError, match="作者规则"):
+        payload.export(tmp_path / "changed", system, "base", source, tools)
     files = json.loads((out / "part.json").read_bytes())["files"]
     root = out / "payload"
     for source_file in (root / lib / "sample.py", root / lib / "site-packages/tool.py"):

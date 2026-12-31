@@ -261,3 +261,38 @@ async def test_slow_connection_stops_and_releases_writer(tmp_path, monkeypatch, 
                 await socket.send_json({"request": 3})
             assert (await socket.receive(timeout=2)).data == 1013
             await asyncio.wait_for(stopped.wait(), timeout=1)
+
+
+async def test_icon_is_optional_and_bound_to_visible_publication(tmp_path):
+    folder = tmp_path / "icons"
+    folder.mkdir()
+    image = b'<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0H8"/></svg>'
+    (folder / "a.svg").write_bytes(image)
+    icons = {"room.js": "a.svg", "composer.js": "a.svg"}
+    (folder / "manifest.json").write_text(json.dumps({"schema": 1, "icons": icons}))
+    registry = Registry(
+        None,
+        {"room": tmp_path, "composer": tmp_path},
+        {"composer": {"parent": "room", "slot": "composer"}},
+    )
+    entry = await _publish(registry, "room", tmp_path)
+    child = await _publish(registry, "composer", tmp_path)
+    path = "/observer/desktop/v1"
+    url = "/observer/desktop/icons/"
+    async with TestClient(TestServer(application(registry, tmp_path))) as client:
+        origin = str(client.make_url("/").origin())
+        async with client.ws_connect(path, origin=origin) as old:
+            assert "icons" not in await old.receive_json()
+        async with client.ws_connect(path + "?icons=1", origin=origin) as socket:
+            assert (await socket.receive_json())["icons"] == [entry]
+            response = await client.get(url + entry)
+            assert response.content_type == "image/svg+xml" and await response.read() == image
+            assert "sandbox" in response.headers["Content-Security-Policy"]
+            assert (await client.get(url + child)).status == 404
+            assert (await client.get(url + "a.svg")).status == 404
+            await registry.withdraw("room-domain")
+            assert "icons" not in await socket.receive_json()
+            assert (await client.get(url + entry)).status == 404
+            new = await _publish(registry, "room", tmp_path)
+            assert new != entry and (await socket.receive_json())["icons"] == [new]
+            assert (await client.get(url + entry)).status == 404

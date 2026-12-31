@@ -82,4 +82,6 @@ GHRAH_CHAIN_ACCEPTANCE_GENERATION="$GENERATION" \
 
 迁仓时的 Git 作者署名包括 chenxya、AndrewY。完整贡献记录见 `git log`。此处按历史记录致谢，版权归各自权利人所有。
 
-桌面图标由[生成脚本](ghrah-observer-tauri/packaging/icons.mjs)从[启动页](ghrah-observer-tauri/startup/index.html)中的 SVG 生成。更新图标时同步核对原稿和三个输出文件。
+原生宿主图标由[生成脚本](ghrah-observer-tauri/packaging/icons.mjs)从[启动页](ghrah-observer-tauri/startup/index.html)中的 SVG 生成。更新图标时同步核对原稿和三个输出文件。
+
+Dock 启动器为原创图标。桌面设置采用 [Fluent UI System Color Icons](https://github.com/microsoft/fluentui-system-icons)。[图标清单与 MIT 许可](ghrah-observer-web/src/desktop/icons/Fluent-MIT.txt)随 `style.css` 交付。

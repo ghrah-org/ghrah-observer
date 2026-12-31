@@ -13,6 +13,7 @@ from ..catalog import Program
 from ..registry import Registry
 from .adapter import Adapters, Bindings
 from .display import Displays
+from .icons import DesktopIcons
 from .native import NativeFact, NativeSession, Signal
 from .protocol import MissingRequestError, dispatch, encode
 from .sessions import ActiveDesktopSession, DesktopSessionHub
@@ -30,6 +31,7 @@ async def serve_desktop(
     adapters: Adapters,
     programs: tuple[Program, ...],
     displays: Displays,
+    icons: DesktopIcons | None = None,
     auth: AuthStore | None = None,
     hub: DesktopSessionHub | None = None,
     tabbed: frozenset[str] = frozenset(),
@@ -59,6 +61,12 @@ async def serve_desktop(
         borrow_programs=borrow_programs,
     )
     outgoing: asyncio.Queue[dict[str, object]] = asyncio.Queue(maxsize=MAX_PENDING)
+
+    def enqueue(payload: dict[str, object]) -> None:
+        # 旧壳严格检查快照字段。仅在新壳主动请求时附上有图标的发布号。
+        if icons is not None and request.query.get("icons") == "1" and (available := icons.visible()):
+            payload["icons"] = sorted(available)
+        outgoing.put_nowait(payload)
 
     async def send() -> None:
         while True:
@@ -103,9 +111,9 @@ async def serve_desktop(
         if external:
             # 外部服务端命令不携带浏览器侧请求回执，仅在结构更新时向浏览器推送新快照。
             if snapshot is not before:
-                outgoing.put_nowait(encode(snapshot, None, launch_failed=failure, streams=streams))
+                enqueue(encode(snapshot, None, launch_failed=failure, streams=streams))
             return encoded
-        outgoing.put_nowait(encoded)
+        enqueue(encoded)
         return encoded
 
     async def dispatch_external(message: str) -> dict[str, object]:
@@ -149,7 +157,7 @@ async def serve_desktop(
         try:
             async with asyncio.TaskGroup() as tasks:
                 bindings = Bindings(adapters, report, tasks, displays)
-                outgoing.put_nowait(encode(desktop.snapshot()))
+                enqueue(encode(desktop.snapshot()))
                 writer = tasks.create_task(send())
                 watcher = tasks.create_task(publish())
                 auth_watcher = tasks.create_task(guard_auth()) if auth is not None else None

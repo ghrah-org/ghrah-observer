@@ -18,6 +18,29 @@ HOST = "ghrah-observer-tauri"
 ICONS = APP / "src-tauri/icons"
 
 
+def test_wayland_app_id(tmp_path: Path) -> None:
+    """仅在显式指定 Linux 宿主时，检查真实窗口发给合成器的应用标识。"""
+    host = os.environ.get("GHRAH_WAYLAND_HOST")
+    if not host:
+        pytest.skip("需在 Wayland 会话中指定 GHRAH_WAYLAND_HOST")
+    identifier = json.loads((APP / "src-tauri/tauri.conf.json").read_bytes())["identifier"]
+    # 空目录使窗口停在连接页，避免启动或接管开发者的实例。隐藏窗口不会提交 app_id。
+    with subprocess.Popen(
+        [host, "--managed", tmp_path],
+        env={**os.environ, "GDK_BACKEND": "wayland", "WAYLAND_DEBUG": "client"},
+        stderr=subprocess.PIPE,
+    ) as process:
+        try:
+            _, trace = process.communicate(timeout=4)
+        except subprocess.TimeoutExpired:
+            process.terminate()
+            _, trace = process.communicate(timeout=5)
+    ids = [
+        line.split(b".set_app_id(", 1)[1] for line in trace.splitlines() if b".set_app_id(" in line
+    ]
+    assert ids and set(ids) == {f'"{identifier}")'.encode()}, ids
+
+
 def _verify_windows_icons(installer: Path) -> None:
     """安装向导的主题可能覆盖应用图标，须核对两个可执行文件的实际资源。"""
     ico = (ICONS / "icon.ico").read_bytes()

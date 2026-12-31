@@ -56,3 +56,17 @@ test("合并换代时复用已加载代码，迟到的原发布重试不能覆�
   assert.deepEqual(calls, ["loaded", "pending", "pending?retry=1"]);
   assert.deepEqual(cache.get("pending"), { status: "loaded", component: { name: "pending?retry=1" } });
 });
+
+test("设置子模块仅在选中时加载，撤回后旧入口不能触发加载", async () => {
+  const calls: string[] = [];
+  const cache = moduleCache(async url => { calls.push(url); return { default: {} }; });
+  cache.retain(["root", "a", "b"], new Set(), new Set(["a", "b"]));
+  await Promise.resolve();
+  assert.deepEqual(calls, ["root"]);
+  assert.equal(cache.get("b")?.status, "loading");
+  cache.retain(["root"], new Set(["a", "b"]));
+  assert.equal(cache.get("a"), undefined);
+  await Promise.resolve();
+  assert.equal(cache.get("b"), undefined);
+  assert.deepEqual(calls, ["root", "b"]);
+});

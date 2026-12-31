@@ -57,6 +57,7 @@ export interface Instance {
 
 export interface DesktopSnapshot extends Snapshot {
   readonly launchFailed?: string;
+  readonly icons: ReadonlySet<string>;
   readonly programs: readonly { key: string; title: string }[];
   readonly desktop: string;
   readonly applications: ReadonlyMap<string, Application>;
@@ -169,6 +170,14 @@ export function decodeTopology(data: string): DesktopSnapshot | null {
     entries.add(item.publication);
     programs.push({ key: item.publication, title: item.title });
   }
+  const icons = new Set<string>();
+  if (input.icons !== undefined) {
+    if (!Array.isArray(input.icons)) return null;
+    for (const id of input.icons) {
+      if (!identity(id) || !entries.has(id) || icons.has(id)) return null;
+      icons.add(id);
+    }
+  }
   const registry = readApplications(input, decoded.base.nodes, new Set(native));
   if (!registry) return null;
   const { applications, nodes } = registry;
@@ -194,7 +203,7 @@ export function decodeTopology(data: string): DesktopSnapshot | null {
   if (!apps) return null;
   if (launchFailed !== undefined && (!identity(launchFailed) || !native.includes(launchFailed)
     || apps.some(a => a.entry === launchFailed))) return null;
-  return { ...decoded.base, ...tree, apps, programs, launchFailed, applications, nodes,
+  return { ...decoded.base, ...tree, apps, programs, icons, launchFailed, applications, nodes,
     lenders: [...lenders], hosts: [...hosts] };
 }
 

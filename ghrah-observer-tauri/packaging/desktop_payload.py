@@ -87,6 +87,8 @@ def _base(root: Path, system: str, source: Path, tools: Path) -> dict:
             ignore=shutil.ignore_patterns(
                 "__pycache__",
                 "*.pyc",
+                "ghrah_ability_format",
+                "ghrah_ability_format-*.dist-info",
                 "ghrah_toolchain",
                 "ghrah_toolchain-*.dist-info",
                 "mei",
@@ -104,6 +106,21 @@ def _base(root: Path, system: str, source: Path, tools: Path) -> dict:
         (wheel,) = tools.glob(f"{name}-*-py3-none-any.whl")
         wheels.append(wheel)
         versions[name] = {"version": wheel.name.split("-")[1], "sha256": sha(wheel)}
+    receipt = tools / "toolchain.json"
+    if receipt.exists():
+        author = json.loads(receipt.read_bytes()).get("ability_format")
+        if author:
+            name = f"ghrah_ability_format-{author['version']}-py3-none-any.whl"
+            wheel = tools / name
+            if (
+                wheel.parent != tools
+                or name != author["wheel"]
+                or wheel.is_symlink()
+                or sha(wheel) != author["wheel_sha256"]
+            ):
+                raise ValueError("作者规则与回执不符")
+            wheels.append(wheel)
+            versions["ghrah_ability_format"] = {"version": author["version"], "sha256": sha(wheel)}
     subprocess.run(
         [
             "uv",

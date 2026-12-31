@@ -7,6 +7,7 @@ from functools import partial
 from pathlib import Path
 
 from ..desktop.adapter import Adapters
+from ..desktop.icons import load_icons
 from .bridge import run
 
 _COMMAND = (
@@ -28,6 +29,11 @@ _COMMAND = (
     "s=bpy.context.scene; s.render.engine='CYCLES'; s.cycles.samples=4; "
     "s.cycles.use_denoising=False",
 )
+
+
+def program_icons() -> dict[str, bytes]:
+    """原生入口的图标由提供该入口的适配器包声明。"""
+    return load_icons(Path(__file__).parent)
 
 
 def programs(settings: object) -> Adapters:
